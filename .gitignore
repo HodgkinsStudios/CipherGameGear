@@ -1,0 +1,43 @@
+# Generated build artifacts and Code::Blocks state
+build/
+*.o
+*.obj
+*.so
+*.dll
+*.dylib
+*.exe
+*.a
+*.d
+*.cbp.layout
+*.depend
+*.layout
+*.tmp
+*.log
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]
+.cache/
+
+# Games, firmware and persisted cartridge data are NOT release assets
+*.gg
+*.sms
+*.rom
+*.bin
+*.sav
+*.sram
+*.eeprom
+*.state
+*.zip
+*.7z
+*.rar
+
+# Locally generated checkpoint/validation artifacts
+test_output/
+test_outputs/
+captures/
+checkpoints/

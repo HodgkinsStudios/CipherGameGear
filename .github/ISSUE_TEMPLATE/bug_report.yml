@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a reproducible emulator bug or build problem (no copyrighted ROMs/BIOS).
+title: "[Bug] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Build or dependencies
+        - CPU / bus / timing
+        - VDP graphics
+        - PSG audio
+        - Mappers / persistence
+        - Input / gamepad
+        - ROM / ZIP / BIOS loading
+        - Serial link
+        - GUI / other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Give expected and actual behavior, including a short, repeatable set of steps.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Ubuntu version, compiler, wxWidgets/SDL2 version, source commit, and build command.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs and non-copyrighted evidence
+      description: Include logs or your own small test code; ROM checksums are acceptable, ROM/BIOS binaries are not.
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: ROM and BIOS distribution
+      options:
+        - label: I have not attached commercial ROM or BIOS images.
+          required: true

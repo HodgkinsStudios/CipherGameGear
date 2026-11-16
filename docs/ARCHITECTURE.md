@@ -1,0 +1,32 @@
+# Architecture
+
+```text
+wxWidgets UI / SDL2 input + audio              Headless/test clients
+         |                                             |
+         +--------- include/ciphergg/api.h ------------+
+                                |
+                     Public C ABI version 1
+                                |
+                  libCipherGameGearCore.so
+                                |
+                  system.cpp: frame scheduler
+                     /       |        \
+              Z80 + bus   Mode 4 VDP    PSG / stereo
+                   |        |           |
+               cartridge  VRAM/CRAM   audio FIFO
+                   |
+             SRAM, 93C46 EEPROM
+              and optional BIOS
+```
+
+`make core` compiles only `src/core/*.cpp` and `src/api/*.cpp` into the shared library. It has no wxWidgets or SDL2 dependency and exports the `ciphergg_*` ABI symbols through `src/api/exports.map`. `make frontend` compiles `src/frontend/*.cpp`, `src/platform/*.cpp` and links them to the core `.so`; the application is `build/CipherGameGear`.
+
+- **Core isolation:** Instances are independently owned through opaque `ciphergg_handle` objects. The core has no GUI or file persistence beyond explicit ROM/BIOS file-loading APIs. SRAM and EEPROM bytes are exported by the C ABI and written to disk by the frontend's platform layer.
+- **CPU system model:** `CpuZ80::step` performs one instruction's memory/I/O actions and returns cycles; `System::stepInstruction` then advances video, audio and link ports. Instruction-level timing is a known accuracy limitation.
+- **VDP:** Incremental raster rendering records pixels as the simulated beam progresses; the native 256×192 VDP is cropped to Game Gear's 160×144 display. It is not fetch-slot exact; sprite precomputation and IRQ phases are approximations.
+- **Serial link:** Two handles may be paired through additive C ABI v1 calls. `ciphergg_run_linked_frame_pair` interleaves instruction execution of both consoles; separate calls to `run_frame` cannot promise matching serial timing.
+- **Cartridge storage:** Mapper configuration is explicit where needed; battery SRAM exports 32 KiB and Microwire 93C46 exports 128 bytes. The frontend stores per-ROM persistence under its application data directory.
+
+Any ABI-breaking change requires an explicit `CIPHERGG_ABI_VERSION` increase, a new exported-symbol contract and integration test updates. Independent handles cannot be called concurrently from multiple threads without external synchronization. Mac/Windows shared libraries are future adaptation goals, not shipped targets.
+
+For accuracy constraints see [SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md](SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md).

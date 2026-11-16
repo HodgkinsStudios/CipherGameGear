@@ -1,0 +1,21 @@
+name: Feature or hardware-accuracy request
+description: Suggest a feature, board implementation, or accuracy improvement.
+title: "[Request] "
+body:
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Proposed improvement
+      description: Describe the hardware behavior or user need.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Reference material and test approach
+      description: Public hardware documentation, diagnostic test, or observable failure; no game-specific hacks.
+  - type: textarea
+    id: scope
+    attributes:
+      label: Expected scope
+      description: Which subsystem(s) and API behavior might change?

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file><FileVersion major="1" minor="6"/><Project>
+<Option title="CipherGameGear_Core"/><Option compiler="gcc"/><Option makefile_is_custom="1"/>
+<Build><Target title="Debug"><Option output="build/libCipherGameGearCore.so" prefix_auto="0" extension_auto="0"/><Option type="3"/><Option compiler="gcc"/></Target>
+<Target title="Release"><Option output="build/libCipherGameGearCore.so" prefix_auto="0" extension_auto="0"/><Option type="3"/><Option compiler="gcc"/></Target></Build>
+<MakeCommands><Build command="make -f Makefile core"/><CompileFile command="make -f Makefile core"/><Clean command="make -f Makefile clean"/><DistClean command="make -f Makefile clean"/></MakeCommands>
+<Unit filename="Makefile"/><Unit filename="include/ciphergg/api.h"/>
+<Unit filename="src/api/api.cpp"/><Unit filename="src/core/cartridge.cpp"/><Unit filename="src/core/rom_archive.cpp"/><Unit filename="include/ciphergg/core/rom_archive.hpp"/><Unit filename="src/core/bus.cpp"/><Unit filename="include/ciphergg/core/eeprom_93c46.hpp"/>
+<Unit filename="src/core/cpu_z80.cpp"/><Unit filename="src/core/system.cpp"/><Unit filename="src/core/video_vdp.cpp"/>
+<Unit filename="src/core/audio_psg.cpp"/><Extensions><code_completion/></Extensions>
+</Project></CodeBlocks_project_file>

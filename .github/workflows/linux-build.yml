@@ -1,0 +1,29 @@
+name: Linux build and core regressions
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ubuntu-core-and-frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev libwxgtk3.2-dev libsdl2-dev
+      - name: Build core, run regressions, and compile desktop frontend
+        env:
+          JOBS: '2'
+        run: ./build.sh
+      - name: Confirm ELF library exports
+        run: |
+          test -f build/libCipherGameGearCore.so
+          test -f build/CipherGameGear
+          nm -D --defined-only build/libCipherGameGearCore.so | grep 'ciphergg_abi_version'
+
+# This workflow compiles/tests the project; it does not launch or hardware-validate the GUI.
