@@ -6,7 +6,7 @@
 <p align="center"><strong>A C++17 Sega Game Gear emulator for Linux</strong><br>
 By <strong>HodgkinsStudios</strong> · Standalone emulation core · Native desktop frontend</p>
 <p align="center">
-  <img alt="Release target" src="https://img.shields.io/badge/release-v0.1%20candidate-blue">
+  <img alt="Release" src="https://img.shields.io/badge/release-v0.1-blue">
   <img alt="Language" src="https://img.shields.io/badge/language-C%2B%2B17-00599C">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Ubuntu%20Linux-6f42c1">
   <img alt="Core ABI" src="https://img.shields.io/badge/core%20ABI-v1-157a5c">
@@ -16,7 +16,7 @@ By <strong>HodgkinsStudios</strong> · Standalone emulation core · Native deskt
 
 CipherGameGear is an **experimental, accuracy-focused Sega Game Gear emulator** with a standalone shared-library core (`libCipherGameGearCore.so`) and a wxWidgets/SDL2 desktop application. It is designed for Ubuntu Linux, with a C-compatible **ABI v1** for alternate frontends and automated testing.
 
-> **v0.1 status:** This is a **source release candidate**, not a claim of full game compatibility or cycle-perfect emulation. The included core, ABI and regression tests have passed on Linux. **The native desktop UI still requires a completed Ubuntu GUI build and hands-on validation** before a public v0.1 release is recommended. See [validation](docs/VALIDATION.md) and [the accuracy audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md).
+> **v0.1 status:** This is an **experimental source release**, not a claim of full game compatibility or cycle-perfect emulation. GitHub Actions successfully built the Linux frontend and ran core regressions; **hands-on Ubuntu GUI gameplay, audio, controller, and save-system acceptance testing is still incomplete**. See [validation](docs/VALIDATION.md) and [the accuracy audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md).
 
 ## Highlights
 
@@ -85,7 +85,7 @@ Menu items also provide **Reset** and **Exit**. Saved game data, the optional im
 
 - **Compatibility is not graded.** Advancing frames or drawing nonblack pixels does not prove gameplay compatibility. *Monster Truck Wars* is a documented unresolved black-screen case.
 - The Z80 bus and VDP are not fully pin-, cycle- or fetch-slot accurate; sprites, counters and interrupt edges have outstanding timing work.
-- The desktop UI has not yet passed a complete native Ubuntu build-and-play acceptance run in the verification environment.
+- The desktop UI compiled successfully in GitHub Actions, but has not passed a complete hands-on Ubuntu build-and-play acceptance run.
 - Gear-to-Gear serial link timing is experimental, and an end-user link-session UI is not implemented.
 - Windows/macOS builds, 100% accuracy, and comprehensive cartridge compatibility are **not claimed**.
 
@@ -119,6 +119,6 @@ docs/                 Build guides, API, accuracy report and release status
 
 ## Project status and rights
 
-CipherGameGear is developed by **HodgkinsStudios**. **v0.1 is an experimental release target.** No source-code license has been selected for this GitHub preparation package; see [licensing and asset notes](docs/LICENSING.md) before public distribution or accepting contributions.
+CipherGameGear is developed by **HodgkinsStudios**. **v0.1 is an experimental source release.** No source-code redistribution license has been selected; code is not licensed for reuse by implication. See [licensing and asset notes](docs/LICENSING.md) before redistributing or contributing.
 
 CipherGameGear is an independent emulator project and is **not affiliated with, endorsed by, or sponsored by Sega**. Sega and Game Gear names and logos belong to their respective owners. The branding is an unofficial fan-project illustration, not an indication of Sega authorization.
