@@ -23,7 +23,7 @@ int main(void) {
 
 **Persistent saves:** The optional SRAM methods (`ciphergg_sram_*`) expose 32,768 bytes. Optional 93C46 methods (`ciphergg_eeprom_*`) expose 128 bytes as 64 big-endian 16-bit words. The caller handles save files; reset does not clear cartridge battery backing. The frontend uses XDG app data, writing per-ROM saves atomically.
 
-**Mapper/region:** `ciphergg_set_mapper()` accepts Sega, Codemasters, Korean or 93C46. Nonstandard mapper selection is explicit; many boards cannot be inferred reliably from ROM bytes. Region configuration selects the Japanese/overseas port signal.
+**Mapper/region:** `ciphergg_set_mapper()` accepts Sega, Codemasters, Korean, 93C46 or Korean dual-16K (5). Automatic (4) is the default and matches a normalized image CRC32 and size against known cartridge boards, falling back to Sega. Explicit mapper selections persist across loads until Automatic is selected. `ciphergg_get_mapper()` reports effective hardware; `ciphergg_get_mapper_selection()` reports the selected mode. Existing numeric values 0–4 and ABI version are unchanged. Region configuration selects the Japanese/overseas port signal.
 
 **Link:** `ciphergg_link_connect(left,right)`, `ciphergg_link_disconnect(handle)`, `ciphergg_link_connected(handle)` and `ciphergg_run_linked_frame_pair(left,right)` are additive ABI v1 functions. Use the paired-frame scheduler for two linked cores, not unrelated single-instance frame calls. Link cable timing is experimental.
 

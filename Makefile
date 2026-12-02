@@ -225,3 +225,148 @@ check-cp19-sanitized:
 	@mkdir -p $(BUILD)
 	$(CXX) -std=c++17 -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -Iinclude tests/test_cp19_vdp_raster.cpp $(wildcard src/core/*.cpp) -o $(BUILD)/test_cp19_vdp_raster_sanitized $(ZIP_LIBS)
 	ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 $(BUILD)/test_cp19_vdp_raster_sanitized
+
+.PHONY: check-cp21
+check-core: check-cp21
+check-cp21: $(BUILD)/test_cp21_cpu_bus
+	$(BUILD)/test_cp21_cpu_bus
+$(BUILD)/test_cp21_cpu_bus: tests/test_cp21_cpu_bus.cpp src/core/cpu_z80.cpp include/ciphergg/core/cpu_z80.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp21_cpu_bus.cpp src/core/cpu_z80.cpp -o $@
+
+.PHONY: check-cp22
+check-core: check-cp22
+check-cp22: $(BUILD)/test_cp22_timing
+	$(BUILD)/test_cp22_timing
+$(BUILD)/test_cp22_timing: tests/test_cp22_timing.cpp $(wildcard src/core/*.cpp)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp22_timing.cpp $(wildcard src/core/*.cpp) -o $@ $(ZIP_LIBS)
+
+.PHONY: check-cp23
+check-core: check-cp23
+check-cp23: $(BUILD)/test_cp23_sprite_pipeline
+	$(BUILD)/test_cp23_sprite_pipeline
+$(BUILD)/test_cp23_sprite_pipeline: tests/test_cp23_sprite_pipeline.cpp src/core/video_vdp.cpp include/ciphergg/core/video_vdp.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp23_sprite_pipeline.cpp src/core/video_vdp.cpp -o $@
+
+.PHONY: check-cp24
+check-core: check-cp24
+check-cp24: $(BUILD)/test_cp24_mapper_auto
+	$(BUILD)/test_cp24_mapper_auto
+$(BUILD)/test_cp24_mapper_auto: tests/test_cp24_mapper_auto.cpp $(wildcard src/core/*.cpp) src/api/api.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp24_mapper_auto.cpp $(wildcard src/core/*.cpp) src/api/api.cpp -o $@ $(ZIP_LIBS)
+
+.PHONY: check-cp25
+check-core: check-cp25
+check-cp25: $(BUILD)/test_cp25_psg_integration
+	$(BUILD)/test_cp25_psg_integration
+$(BUILD)/test_cp25_psg_integration: tests/test_cp25_psg_integration.cpp src/core/audio_psg.cpp include/ciphergg/core/audio_psg.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp25_psg_integration.cpp src/core/audio_psg.cpp -o $@
+
+.PHONY: check-cp26
+check-core: check-cp26
+check-cp26: $(BUILD)/test_cp26_scroll_lock
+	$(BUILD)/test_cp26_scroll_lock
+$(BUILD)/test_cp26_scroll_lock: tests/test_cp26_scroll_lock.cpp src/core/video_vdp.cpp include/ciphergg/core/video_vdp.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp26_scroll_lock.cpp src/core/video_vdp.cpp -o $@
+
+.PHONY: check-cp27
+check-core: check-cp27
+check-cp27: $(BUILD)/test_cp27_native_memory_control
+	$(BUILD)/test_cp27_native_memory_control
+$(BUILD)/test_cp27_native_memory_control: tests/test_cp27_native_memory_control.cpp $(wildcard src/core/*.cpp)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp27_native_memory_control.cpp $(wildcard src/core/*.cpp) -o $@ $(ZIP_LIBS)
+
+.PHONY: check-cp30
+check-core: check-cp30
+check-cp30: $(BUILD)/test_cp30_cartridge_entry
+	$(BUILD)/test_cp30_cartridge_entry
+$(BUILD)/test_cp30_cartridge_entry: tests/test_cp30_cartridge_entry.cpp $(wildcard src/core/*.cpp)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp30_cartridge_entry.cpp $(wildcard src/core/*.cpp) -o $@ $(ZIP_LIBS)
+
+.PHONY: check-cp31
+check-core: check-cp31
+check-cp31: $(BUILD)/test_cp31_sms_mode
+	$(BUILD)/test_cp31_sms_mode
+$(BUILD)/test_cp31_sms_mode: tests/test_cp31_sms_mode.cpp $(wildcard src/core/*.cpp)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp31_sms_mode.cpp $(wildcard src/core/*.cpp) -o $@ $(ZIP_LIBS)
+
+.PHONY: check-cp32
+check-core: check-cp32
+check-cp32: $(BUILD)/test_cp32_dual_mapper
+	$(BUILD)/test_cp32_dual_mapper
+$(BUILD)/test_cp32_dual_mapper: tests/test_cp32_dual_mapper.cpp $(CORE_SRC)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp32_dual_mapper.cpp $(CORE_SRC) -o $@ $(ZIP_LIBS)
+
+.PHONY: check-cp35
+check-core: check-cp35
+check-cp35: $(BUILD)/test_cp35_bg_zero
+	$(BUILD)/test_cp35_bg_zero
+$(BUILD)/test_cp35_bg_zero: tests/test_cp35_bg_zero.cpp src/core/video_vdp.cpp include/ciphergg/core/video_vdp.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp35_bg_zero.cpp src/core/video_vdp.cpp -o $@
+
+.PHONY: check-cp36
+check-core: check-cp36
+check-cp36: $(BUILD)/test_cp36_daa
+	$(BUILD)/test_cp36_daa
+$(BUILD)/test_cp36_daa: tests/test_cp36_daa.cpp src/core/cpu_z80.cpp include/ciphergg/core/cpu_z80.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp36_daa.cpp src/core/cpu_z80.cpp -o $@
+
+.PHONY: check-cp37
+check-core: check-cp37
+check-cp37: $(BUILD)/test_cp37_address_latch
+	$(BUILD)/test_cp37_address_latch
+$(BUILD)/test_cp37_address_latch: tests/test_cp37_address_latch.cpp src/core/video_vdp.cpp include/ciphergg/core/video_vdp.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp37_address_latch.cpp src/core/video_vdp.cpp -o $@
+
+.PHONY: check-cp38
+check-core: check-cp38
+check-cp38: $(BUILD)/test_cp38_halt_interrupt
+	$(BUILD)/test_cp38_halt_interrupt
+$(BUILD)/test_cp38_halt_interrupt: tests/test_cp38_halt_interrupt.cpp src/core/cpu_z80.cpp include/ciphergg/core/cpu_z80.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp38_halt_interrupt.cpp src/core/cpu_z80.cpp -o $@
+
+.PHONY: check-cp39
+check-core: check-cp39
+check-cp39: $(BUILD)/test_cp39_repeat_flags
+	$(BUILD)/test_cp39_repeat_flags
+$(BUILD)/test_cp39_repeat_flags: tests/test_cp39_repeat_flags.cpp src/core/cpu_z80.cpp include/ciphergg/core/cpu_z80.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp39_repeat_flags.cpp src/core/cpu_z80.cpp -o $@
+
+.PHONY: check-cp40
+check-core: check-cp40
+check-cp40: $(BUILD)/test_cp40_extended_mode
+	$(BUILD)/test_cp40_extended_mode
+$(BUILD)/test_cp40_extended_mode: tests/test_cp40_extended_mode.cpp src/core/video_vdp.cpp include/ciphergg/core/video_vdp.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp40_extended_mode.cpp src/core/video_vdp.cpp -o $@
+
+.PHONY: check-cp41
+check-core: check-cp41
+check-cp41: $(BUILD)/test_cp41_nmi_ack
+	$(BUILD)/test_cp41_nmi_ack
+$(BUILD)/test_cp41_nmi_ack: tests/test_cp41_nmi_ack.cpp src/core/cpu_z80.cpp include/ciphergg/core/cpu_z80.hpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) tests/test_cp41_nmi_ack.cpp src/core/cpu_z80.cpp -o $@
+
+# Optional external Majesco BIOS diagnostics; not part of the self-contained suite.
+# Invoke: make check-external-bios BIOS=/absolute/path/to/bios.gg
+.PHONY: check-external-bios
+$(BUILD)/test_external_bios_validation: tests/test_external_bios_validation.cpp $(filter $(BUILD)/src/core/%,$(CORE_OBJS))
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $^ -o $@ $(ZIP_LIBS)
+check-external-bios: $(BUILD)/test_external_bios_validation
+	@test -n "$(BIOS)" || (echo 'Provide BIOS=/absolute/path/to/bios.gg'; exit 2)
+	$(BUILD)/test_external_bios_validation "$(BIOS)"

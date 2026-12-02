@@ -5,7 +5,9 @@
 #include <vector>
 
 namespace ciphergg::core {
-enum class MapperKind : std::uint8_t { Sega=0, Codemasters=1, Korean=2, Eeprom93c46=3 };
+enum class MapperKind : std::uint8_t { Sega=0, Codemasters=1, Korean=2, Eeprom93c46=3, Korean16k=5 };
+// Exact normalized image identity; unknown images use standard Sega banking.
+MapperKind detectMapper(std::uint32_t crc, std::size_t size);
 class Bus {
 public:
     void attach(const Cartridge* cartridge) { cartridge_ = cartridge; }
@@ -19,7 +21,8 @@ public:
     void setMemoryControl(std::uint8_t v) {
         biosEnabled_ = bios_.size() == kBiosBytes && !(v & 0x08);
         workRamDisabled_ = (v & 0x10) != 0;
-        cartDisabled_ = (v & 0x40) != 0;
+        // Native Game Gear cannot disable its cartridge via bit 6.
+        // Only the real 1 KiB BIOS overlay and work RAM gates apply here.
     }
     bool biosEnabled() const { return biosEnabled_; }
     // Battery-backed mapper RAM (32 KiB). Core never touches the filesystem.
@@ -46,6 +49,6 @@ private:
     bool codemastersRamEnabled_ = false;
     bool cartRamDirty_ = false;
     bool biosEnabled_ = false;
-    bool workRamDisabled_ = false, cartDisabled_ = false;
+    bool workRamDisabled_ = false;
 };
 }

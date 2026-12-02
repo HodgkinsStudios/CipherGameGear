@@ -32,6 +32,8 @@ extern "C" {
 #define CIPHERGG_MAPPER_CODEMASTERS 1
 #define CIPHERGG_MAPPER_KOREAN 2
 #define CIPHERGG_MAPPER_EEPROM93C46 3
+#define CIPHERGG_MAPPER_AUTO 4
+#define CIPHERGG_MAPPER_KOREAN_16K 5
 #define CIPHERGG_STATE_EMPTY   0
 #define CIPHERGG_STATE_READY   1
 #define CIPHERGG_STATE_PAUSED  2
@@ -49,10 +51,13 @@ CIPHERGG_API int ciphergg_load_rom(ciphergg_handle*, const char* utf8_path);
 CIPHERGG_API int ciphergg_load_rom_bytes(ciphergg_handle*, const uint8_t* data, size_t length);
 CIPHERGG_API int ciphergg_load_bios_bytes(ciphergg_handle*, const uint8_t* data, size_t length);
 CIPHERGG_API const char* ciphergg_last_error(const ciphergg_handle*);
-/* Explicit mapper selection. No unsafe auto-detection from arbitrary ROM bytes.
-   Valid 0..3, selection resets emulation but preserves ROM and cartridge SRAM. */
+/* Default AUTO uses exact CRC32 + size; unknown ROMs use Sega.
+   Valid 0..4; manual selections persist across ROM loads. Resets hardware,
+   preserves ROM and cartridge SRAM. get_mapper reports the effective mapper. */
 CIPHERGG_API int ciphergg_set_mapper(ciphergg_handle*, uint32_t mapper);
 CIPHERGG_API uint32_t ciphergg_get_mapper(const ciphergg_handle*);
+/* Returns AUTO (4) or the explicit selection (0..3), UINT32_MAX for null. */
+CIPHERGG_API uint32_t ciphergg_get_mapper_selection(const ciphergg_handle*);
 /* Native GG region bit 6 on port $00. Configuration survives Reset. */
 CIPHERGG_API int ciphergg_set_region(ciphergg_handle*, uint32_t region);
 CIPHERGG_API uint32_t ciphergg_get_region(const ciphergg_handle*);

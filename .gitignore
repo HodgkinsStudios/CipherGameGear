@@ -36,8 +36,9 @@ __pycache__/
 *.7z
 *.rar
 
-# Locally generated checkpoint/validation artifacts
+# Local test output and release staging (never tracked)
 test_output/
 test_outputs/
 captures/
 checkpoints/
+verification/

@@ -17,7 +17,7 @@
 
 namespace ciphergg::frontend {
 namespace {
-enum MenuIds { ID_ROM=wxID_HIGHEST+1,ID_BIOS,ID_RESET,ID_INPUT,ID_MAPPER_SEGA,ID_MAPPER_CODEMASTERS,ID_MAPPER_KOREAN,ID_MAPPER_EEPROM };
+enum MenuIds { ID_ROM=wxID_HIGHEST+1,ID_BIOS,ID_RESET,ID_INPUT,ID_MAPPER_SEGA,ID_MAPPER_CODEMASTERS,ID_MAPPER_KOREAN,ID_MAPPER_EEPROM,ID_MAPPER_AUTO,ID_MAPPER_KOREAN16K };
 class LcdDisplay final : public wxPanel {
 public:
     explicit LcdDisplay(wxWindow* parent):wxPanel(parent,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxWANTS_CHARS){
@@ -61,11 +61,13 @@ public:
         file->Append(ID_RESET,"Reset\tCtrl+R");file->Append(wxID_EXIT,"Exit\tAlt+F4");
         auto* config=new wxMenu();config->Append(ID_INPUT,"Input...");
         auto* mapperMenu=new wxMenu();
-        mapperMenu->AppendRadioItem(ID_MAPPER_SEGA,"Sega (default)","Standard Sega cartridge banking");
+        mapperMenu->AppendRadioItem(ID_MAPPER_AUTO,"Automatic (default)","Identify known cartridge boards by ROM checksum and size");
+        mapperMenu->AppendRadioItem(ID_MAPPER_SEGA,"Sega (manual)","Standard Sega cartridge banking");
         mapperMenu->AppendRadioItem(ID_MAPPER_CODEMASTERS,"Codemasters","Codemasters cartridge banking");
         mapperMenu->AppendRadioItem(ID_MAPPER_KOREAN,"Korean","Korean cartridge banking");
+        mapperMenu->AppendRadioItem(ID_MAPPER_KOREAN16K,"Korean dual 16 KiB","Two switchable 16 KiB windows with Sega-compatible bank writes");
         mapperMenu->AppendRadioItem(ID_MAPPER_EEPROM,"Sega + 93C46 EEPROM","Microwire EEPROM cartridge hardware (e.g. World Series Baseball)");
-        mapperMenu->Check(ID_MAPPER_SEGA,true);
+        mapperMenu->Check(ID_MAPPER_AUTO,true);
         config->AppendSubMenu(mapperMenu,"Cartridge Mapper","Choose cartridge hardware when a game fails to boot");
         menu->Append(file,"File");menu->Append(config,"Config");SetMenuBar(menu);
         display_=new LcdDisplay(this);SetMinClientSize(wxSize(420,300));display_->SetFocus();
@@ -73,10 +75,12 @@ public:
         Bind(wxEVT_MENU,&MainFrame::onBios,this,ID_BIOS);
         Bind(wxEVT_MENU,&MainFrame::onReset,this,ID_RESET);
         Bind(wxEVT_MENU,&MainFrame::onInput,this,ID_INPUT);
+        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_AUTO);},ID_MAPPER_AUTO);
         Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_SEGA);},ID_MAPPER_SEGA);
         Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_CODEMASTERS);},ID_MAPPER_CODEMASTERS);
         Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_KOREAN);},ID_MAPPER_KOREAN);
         Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_EEPROM93C46);},ID_MAPPER_EEPROM);
+        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_KOREAN_16K);},ID_MAPPER_KOREAN16K);
         Bind(wxEVT_MENU,[this](wxCommandEvent&){Close(true);},wxID_EXIT);
         Bind(wxEVT_TIMER,&MainFrame::onTick,this);
         display_->Bind(wxEVT_KEY_DOWN,&MainFrame::onKeyDown,this);

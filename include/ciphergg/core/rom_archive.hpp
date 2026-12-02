@@ -9,5 +9,5 @@ namespace ciphergg::core {
 // No archive contents are written to disk. The loader accepts stored/DEFLATE
 // entries with a .gg, .bin, .rom or .sms suffix, preferring .gg.
 Result readRomFromZip(const std::filesystem::path& archive,
-                      std::vector<std::uint8_t>& rom);
+                      std::vector<std::uint8_t>& rom, bool* smsMode=nullptr);
 }

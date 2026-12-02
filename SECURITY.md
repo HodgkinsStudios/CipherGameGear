@@ -1,7 +1,3 @@
-# Security policy
+# Security
 
-CipherGameGear v0.1 is experimental software and does not currently have a formal security-support commitment or guaranteed response time. ROMs and ZIP archives are untrusted inputs; load only files you are permitted to use and report archive/parser issues responsibly.
-
-For a potentially exploitable vulnerability, prefer GitHub's **private vulnerability reporting** feature if it has been enabled for the eventual repository. If it has not, contact the maintainer through their verified public GitHub profile before publishing reproduction details. Do not attach commercial ROMs, BIOS files or personal information.
-
-Normal emulator correctness problems and non-sensitive crashes can use the public bug-report template.
+Report suspected vulnerabilities privately to HodgkinsStudios through an appropriate repository contact channel. Include the affected revision, reproducible behavior and impact. Do not attach proprietary ROMs or firmware. Avoid public disclosure of exploitable details until coordinated with the maintainer. No formal support or disclosure timeline is promised.

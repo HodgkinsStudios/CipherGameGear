@@ -25,10 +25,10 @@ unsigned expectedDaa(unsigned value,unsigned before){
     constexpr unsigned S=0x80,Z=0x40,H=0x10,P=0x04,N=0x02,C=0x01;
     bool negative=(before&N)!=0,carry=(before&C)!=0;
     unsigned correction=0;
-    if((before&H) || (!negative && (value&15)>9))correction|=6;
-    if(carry || (!negative && value>0x99)){correction|=0x60;carry=true;}
+    if((before&H) || ((value&15)>9))correction|=6;
+    if(carry || (value>0x99)){correction|=0x60;carry=true;}
     unsigned result=(value+(negative?-int(correction):int(correction)))&255;
-    return (negative?N:0)|(carry?C:0)|((value^result)&H)|(result&(S|0x28))|
+    return (result<<8)|(negative?N:0)|(carry?C:0)|((value^result)&H)|(result&(S|0x28))|
         (result?0:Z)|(parity(result)?P:0);
 }
 void testDaa(){
@@ -41,7 +41,7 @@ void testDaa(){
         assert(m.step()==10);assert(m.step()==10);assert(m.step()==4);
         const unsigned actual=m.cpu.registers().af;
         unsigned before=expectedDaa(v,f);
-        assert((actual&255)==before);
+        assert(actual==before);
         ++cases;
     }
     assert(cases==2048);

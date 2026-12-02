@@ -27,7 +27,8 @@ int ciphergg_load_bios_bytes(ciphergg_handle* p,const uint8_t* b,size_t n){
     catch(...){p->error="Cannot load BIOS";return 0;}
 }
 const char* ciphergg_last_error(const ciphergg_handle* p){return p?p->error.c_str():"Invalid handle";}
-int ciphergg_set_mapper(ciphergg_handle* p,uint32_t m){if(!p||m>3)return 0; p->system.setMapper(static_cast<ciphergg::core::MapperKind>(m));return 1;}
+int ciphergg_set_mapper(ciphergg_handle* p,uint32_t m){if(!p||m>CIPHERGG_MAPPER_KOREAN_16K)return 0; if(m==CIPHERGG_MAPPER_AUTO)p->system.setMapperAuto();else p->system.setMapper(static_cast<ciphergg::core::MapperKind>(m));return 1;}
+uint32_t ciphergg_get_mapper_selection(const ciphergg_handle* p){return p&&p->system.mapperAuto()?CIPHERGG_MAPPER_AUTO:ciphergg_get_mapper(p);}
 uint32_t ciphergg_get_mapper(const ciphergg_handle* p){return p?static_cast<uint32_t>(p->system.bus().mapper()):UINT32_MAX;}
 int ciphergg_set_region(ciphergg_handle* p,uint32_t region){if(!p||region>1)return 0;p->system.ports().setJapaneseRegion(region==1);return 1;}
 uint32_t ciphergg_get_region(const ciphergg_handle* p){return p?(p->system.ports().japaneseRegion()?1u:0u):UINT32_MAX;}

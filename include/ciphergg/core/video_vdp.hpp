@@ -6,12 +6,25 @@ namespace ciphergg::core {
 class VideoVdp {
 public:
     void reset();
+    void setSmsMode(bool v){smsMode_=v;}
+    bool smsMode()const{return smsMode_;}
+    // Deterministic skip-firmware cartridge-entry VDP register profile.
+    // Raw VDP reset and the real BIOS path are intentionally unchanged.
+    void initializeCartridgeRegisters();
     void writeControl(std::uint8_t v);
     void writeData(std::uint8_t v);
     std::uint8_t readControl();
     std::uint8_t readData();
     unsigned scanline()const{return scanline_;}
-    std::uint8_t vcounter()const {const unsigned line=(scanline_+(lineCycle_>=kRasterEventCycle?1u:0u))%262;return static_cast<std::uint8_t>(line<219?line:line-6);}
+    unsigned activeHeight()const {
+        // Mode 4 M4/M2/M1 set, M3 clear: later SMS/GG 224-line mode.
+        return (regs_[0]&6)==6 && (regs_[1]&0x18)==0x10 ? 224u : kVdpHeight;
+    }
+    std::uint8_t vcounter()const {
+        const unsigned line=(scanline_+(lineCycle_>=kRasterEventCycle?1u:0u))%262;
+        const unsigned jump=activeHeight()==224?235u:219u;
+        return static_cast<std::uint8_t>(line<jump?line:line-6);
+    }
     std::uint8_t hcounter()const; // live position for test instrumentation
     std::uint8_t hcounterPort()const{return hcounterLatched_;} // TH-edge held port $7F
     void latchHCounter(){hcounterLatched_=hcounter();}
@@ -28,9 +41,12 @@ public:
     std::uint8_t peekLineCounter()const{return lineCounter_;}
     std::uint8_t peekIrqState()const{return std::uint8_t((frameIrq_?1:0) | (lineIrq_?2:0) | (interrupt()?4:0));}
 private:
+    void scaleSmsFrame();
+    bool smsMode_=false;
+    std::array<std::uint32_t,kVdpWidth*224> smsPixels_{};
     void renderLine(unsigned line,unsigned firstPixel,unsigned lastPixel);
     void evaluateSprites(unsigned targetLine);
-    void prepareSpriteCollisions();
+    void prepareSpriteLine();
     void clockSpriteCollisions(unsigned prevCycle,unsigned nextCycle);
     std::uint32_t color(unsigned index) const;
     std::array<std::uint8_t,kVramBytes> vram_{};
@@ -48,8 +64,10 @@ private:
     std::array<std::uint8_t,8> spriteIndices_{};
     std::array<std::uint8_t,8> spriteRows_{};
     unsigned spriteCount_=0, preparedSpriteLine_=~0u;
-    // Sprite collision pipeline: opaque overlap bits for the current 256-dot
-    // active line. Status becomes visible as the scanline advances, not at EOF.
+    // Shared sprite fetch snapshot: first opaque sprite color and overlap
+    // bits for every physical dot. Palette and display gating remain live.
+    std::array<std::uint8_t,kVdpWidth> spritePixels_{};
+    // Status becomes visible as the scanline advances, not at EOF.
     std::array<bool,kVdpWidth> collisionDots_{};
     std::array<std::uint8_t,8> nextSpriteIndices_{};
     std::array<std::uint8_t,8> nextSpriteRows_{};

@@ -33,6 +33,6 @@ make -j4 check-core
 make check-cp19-sanitized  # optional ASan/UBSan focused test
 ```
 
-Run `make clean` to remove generated binaries and dependency files. Code::Blocks projects `CipherGameGear_Frontend.cbp` and `CipherGameGear_Core.cbp` use the same authoritative Makefile targets. Native GUI compilation is **not verified** in the audit environment because `wx-config` and `sdl2-config` are absent; see `VALIDATION.md`.
+Run `make clean` to remove generated binaries and dependency files. Code::Blocks projects `CipherGameGear_Frontend.cbp` and `CipherGameGear_Core.cbp` use the same authoritative Makefile targets. Native GUI compilation is **not verified** in the v0.2 validation environment because `wx-config` and `sdl2-config` are absent; see `VALIDATION.md`.
 
 Build scripts can use a custom `JOBS` environment variable, e.g. `JOBS=2 ./build.sh`.

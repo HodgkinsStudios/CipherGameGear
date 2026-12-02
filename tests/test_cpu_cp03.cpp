@@ -65,7 +65,8 @@ int main(){
     assert(bus.read(0xdffe)==3);assert(bus.bank(1)==3);
     std::vector<std::uint8_t> bios(1024,0x42);bus.setBios(bios);assert(bus.read(0)==0x42);
     bus.setMemoryControl(0x08);assert(bus.read(0)==0x10);
-    bus.setMemoryControl(0x48);assert(bus.read(0)==0xff);
+    // Native GG bit 6 does not disable the cartridge (unlike SMS).
+    bus.setMemoryControl(0x48);assert(bus.read(0)==0x10);
     bus.setMemoryControl(0x18);bus.write(0xc001,0x77);assert(bus.read(0xc001)==0xff);
     bus.setMemoryControl(0x08);assert(bus.read(0xc001)==0);
     // Video-boundary stepping doesn't slowly accumulate an entire extra scanline.

@@ -44,7 +44,10 @@ int main(){
         assert(positive&&negative);
         a.setStereo(0x00);a.clock(3579545/100);
         frames=a.read(pcm.data(),pcm.size()/2);
-        for(unsigned i=0;i<frames*2;i++)assert(pcm[i]==0);
+        // The first sample can contain a fractional pre-mute interval.
+        // All samples after that must be silent; right was already muted.
+        assert(frames>1 && pcm[1]==0);
+        for(unsigned i=2;i<frames*2;i++)assert(pcm[i]==0);
     }
     {
         // Block transfer must source F5 from sum bit 1, not bit 5.

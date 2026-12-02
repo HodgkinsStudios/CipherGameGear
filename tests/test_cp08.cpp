@@ -84,7 +84,10 @@ int main() {
         ciphergg_handle* p=ciphergg_create();assert(p);
         assert(ciphergg_debug_vdp_irq_state(p)==0);
         std::vector<std::uint8_t> rom(0x4000);
-        rom[0]=0x76;
+        // Explicitly program R10=0 rather than rely on pre-firmware
+        // power-on register values in the skip-BIOS cartridge path.
+        const std::uint8_t setup[]={0xaf,0xd3,0xbf,0x3e,0x8a,0xd3,0xbf,0x76};
+        std::copy(std::begin(setup),std::end(setup),rom.begin());
         assert(ciphergg_load_rom_bytes(p,rom.data(),rom.size()));
         assert(ciphergg_run_frame(p));
         assert(ciphergg_debug_vdp_line_counter(p)==0);

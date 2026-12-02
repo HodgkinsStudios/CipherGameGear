@@ -65,7 +65,7 @@ struct Entry {
 }
 
 Result readRomFromZip(const std::filesystem::path& archive,
-                      std::vector<std::uint8_t>& rom) {
+                      std::vector<std::uint8_t>& rom, bool* smsMode) {
     std::ifstream f(archive, std::ios::binary | std::ios::ate);
     if (!f) return Result::failure("Cannot open ZIP archive.");
     const auto end = f.tellg();
@@ -187,6 +187,7 @@ Result readRomFromZip(const std::filesystem::path& archive,
     auto checksum = crc32(0L, Z_NULL, 0);
     checksum = crc32(checksum, decoded.data(), static_cast<uInt>(decoded.size()));
     if (checksum != selected.crc) return Result::failure("ZIP ROM CRC-32 verification failed.");
+    if(smsMode){const auto n=asciiLower(selected.name);*smsMode=n.size()>=4 && n.substr(n.size()-4)==".sms";}
     rom.swap(decoded);
     return Result::success();
 }

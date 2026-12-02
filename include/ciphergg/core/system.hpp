@@ -16,7 +16,9 @@ public:
     Result loadRomBytes(const std::uint8_t* bytes,std::size_t size);
     Result loadBiosImage(const std::vector<std::uint8_t>& data);
     void reset();
-    void setMapper(MapperKind kind) { bus_.setMapper(kind); reset(); }
+    void setMapper(MapperKind kind) { autoMapper_=false; bus_.setMapper(kind); reset(); }
+    void setMapperAuto() { autoMapper_=true; selectMapper(); reset(); }
+    bool mapperAuto() const { return autoMapper_; }
     void pause();
     void resume();
     RunState state() const;
@@ -36,6 +38,9 @@ public:
     static bool runLinkedFramePair(System& left, System& right);
     unsigned stepInstruction();
 private:
+    void selectMapper() { if(autoMapper_) bus_.setMapper(detectMapper(cart_.romCrc32(),cart_.size())); }
+    bool autoMapper_=true;
+    bool pauseHeld_=false;
     std::uint8_t input(std::uint16_t port);
     void output(std::uint16_t port,std::uint8_t v);
     Cartridge cart_;

@@ -8,12 +8,17 @@ class AudioPsg {
 public:
     void reset();
     void write(std::uint8_t v);
-    void setStereo(std::uint8_t v){stereo_=v;}
+    void setStereo(std::uint8_t v){stereo_=v;updateMix();}
     std::uint8_t stereo()const{return stereo_;}
     void clock(unsigned cpuCycles);
     std::size_t read(std::int16_t* buffer, std::size_t maxFrames);
     std::size_t queued() const{return fifo_.size();}
 private:
+    void updateMix();
+    void integrate(unsigned cycles);
+    void tickPsg();
+    int leftMix_=0,rightMix_=0;
+    std::int64_t leftArea_=0,rightArea_=0;
     std::array<std::uint16_t,3> tone_{{1,1,1}};
     std::array<std::uint8_t,4> volume_{{15,15,15,15}};
     std::array<unsigned,4> counters_{{1,1,1,1}};

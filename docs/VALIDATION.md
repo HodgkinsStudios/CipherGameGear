@@ -1,39 +1,22 @@
-# Verification and Build Evidence
+# v0.2 verification
 
-**Project:** HodgkinsStudios CipherGameGear  
-**Release target:** v0.1 (source candidate, not yet published)  
-**Verification date:** 15 November 2026  
-**Authoritative input:** CP20 source ZIP SHA-256 `252795dae8d3895aeb2dce7746f8b355971c2fd69c8505ed137e0298360b32a3`.
+**Validation date:** 2 December 2026  
+**Scope:** local source release candidate, Linux headless core. The emulator implementation and headers are unchanged from the validated development baseline.
 
-## Fresh verification of the GitHub-ready source
+| Check | Outcome |
+|---|---|
+| Baseline archive integrity | SHA-256 and all 273 internal file hashes verified |
+| Production source/header preservation | 29/29 files byte-identical |
+| Clean shared-library compilation | PASS |
+| `make check-core` | 38/38 regression executables passed |
+| Optional real Majesco BIOS validation | 28/28 synthetic header tests passed |
+| Fresh full ROM boot review | 540 ROMs × 2 BIOS modes; 1,080/1,080 initial runs completed, zero reported execution errors or unsupported opcodes |
+| Initial framebuffer and CPU PC comparisons | 1,080/1,080 matched the prior full survey |
+| Fresh title/menu/equivalent evidence | 1,072/1,080 (99.26%); 312 directly reviewed and 760 exact positive-image hash matches; no historical-only passes |
+| Remaining prototype/demo cases | 8 configurations across 6 images; three expected BIOS rejections. See [compatibility](COMPATIBILITY.md) for each ROM and hash |
+| Current native desktop compile and GUI acceptance | Not tested; wxWidgets and SDL2 development packages unavailable in the local environment |
+| Remote CI / GitHub publication | Not run; no remote changes |
 
-| Check | Outcome | Exact scope |
-|---|---|---|
-| CP20 archive vs external manifest | **MATCH** | Full source ZIP verified before GitHub preparation |
-| CP20 baseline emulator headers/implementation | **UNCHANGED** | 29 `src/` and `include/` files byte-for-byte identical |
-| `make -j4 core` | **PASS** | Standalone ELF `libCipherGameGearCore.so` built successfully |
-| `make -j4 check-core` | **PASS** | 21 executable targets: core, hardware, CPU CP03, CP04–CP19, C ABI and `dlopen` |
-| `make check-cp19-sanitized` | **PASS** | CP19 VDP incremental-raster regression under ASan + UBSan with leak detection enabled |
-| Desktop wxWidgets/SDL2 compile and interactive runtime | **NOT TESTED** | `wx-config` and `sdl2-config` unavailable in the audit environment |
-| Remote GitHub Actions workflow | **NOT RUN** | Proposed workflow authored locally; repository untouched |
-| Hardware/real-game compatibility certification | **NOT PERFORMED** | No all-ROM grading or exact physical-hardware comparison |
+The clean headless build used GCC with the Makefile's C++17 optimization and warning settings. Existing test-source warnings are not failures. The optional BIOS test validates three accepted header positions and 25 missing/mismatched signatures. No full physical-console accuracy, complete game playthrough, audio fidelity or desktop acceptance is implied.
 
-The CP04/CP09 regression builds emitted compiler warnings from test-source formatting/signedness, but **all tests completed successfully**. No emulator implementation edits were made to silence these warnings.
-
-**How to reproduce core verification:**
-
-```bash
-make -j4 core check-core
-make check-cp19-sanitized
-nm -D --defined-only build/libCipherGameGearCore.so
-```
-
-**Native Ubuntu desktop acceptance pending:**
-
-```bash
-sudo apt install build-essential zlib1g-dev libwxgtk3.2-dev libsdl2-dev
-./build_emulator.sh
-./build/CipherGameGear
-```
-
-Exercising the GUI, controller, audio, saves and legally obtained ROMs is required before claims about a fully tested desktop release. Existing CP19/CP20 evidence and historical ROM surveys are explained in [the technical audit](SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md). A passing core regression suite does **not** establish cycle-perfect emulation, playable-game counts or a pass percentage on diagnostic ROMs.
+Run `make -j4 core check-core` to reproduce self-contained tests and see [TESTING.md](TESTING.md) for the optional BIOS check and desktop verification procedure.
