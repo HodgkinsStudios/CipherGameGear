@@ -1,4 +1,32 @@
-# v0.2 verification
+# v0.3 frontend verification
+
+**Validation date:** 2 December 2026  
+**Scope:** local C++17 shared library and SDL2 desktop frontend, Linux x86-64 virtual-display environment. No GitHub operations or physical-controller tests were performed.
+
+| Check | Outcome |
+|---|---|
+| Core and frontend compilation | PASS (GCC, Make, zlib; SDL2/GTK3 runtime-loaded) |
+| Existing `make check-core` regression executables | 38/38 PASS |
+| New `test_v03_frontend` | PASS: state round-trip, deterministic CPU/framebuffer/stereo replay, bad/mismatched state rejection, linked-handle rejection, bounded rewind and stereo ordering, TAS format, ROM patches/RAM writes, PSG mask and chooser protocol |
+| Final combined `make -j6 check-core` | 39/39 PASS; exit 0 |
+| Xvfb synthetic desktop smoke | PASS: keyboard save/load, screenshot, AVI capture, controller remap/save, region selection, TAS record/stop, native chooser cancel, fullscreen cycling, clean quit |
+| Supplied ButtonTest.gg desktop smoke | PASS: GUI operations and native chooser selection/TAS replay verified in separate Xvfb runs |
+| TAS playback via actual GTK chooser | PASS: recorded input movie opened and played to completion; pre-play state restoration implemented |
+| Native ROM chooser selection | PASS: selected GGTestSuite.gg from running desktop and confirmed new window title |
+| Recorded AVI stream inspection | PASS: 160×144 raw video, PCM signed 16-bit 48,000 Hz, 2 channels |
+| Supplied ButtonTest.gg and GGTestSuite.gg, 300 frontend frames each with and without supplied BIOS | 4/4 finite runs completed, exit 0; boot/frame execution only, not individual ROM assertions |
+| UI preview panels | Generated and visually inspected main, controller, hardware and About; Genie preview also rendered |
+| Physical controller, audio fidelity, target Ubuntu machine | Not verified: virtual display and dummy audio only |
+| Full 540-ROM compatibility review | Not repeated in v0.3; v0.2 historical evidence below |
+| Remote GitHub/CI/publication | Not performed |
+
+The unpaced test discards excess host audio intentionally; it is a frame-execution test, not a measured real-time audio quality result. Existing test-source and imported frontend style warnings remain nonfatal. The initial Xvfb chooser test needed explicit GTK window focus because the bare virtual display has no window manager; the corrected focus-aware test completed successfully.
+
+Reproduce the default suite with `make -j4 core check-core`; see [TESTING.md](TESTING.md) for the optional GUI smoke command and [FRONTEND.md](FRONTEND.md) for feature limitations.
+
+---
+
+# Historical v0.2 verification
 
 **Validation date:** 2 December 2026  
 **Scope:** local source release candidate, Linux headless core. The emulator implementation and headers are unchanged from the validated development baseline.

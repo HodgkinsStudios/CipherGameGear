@@ -33,11 +33,14 @@ public:
     const VideoVdp& video()const{return video_;}
     AudioPsg& audio(){return audio_;}
     bool runFrame();
+    std::vector<std::uint8_t> saveState() const;
+    bool loadState(const std::uint8_t*,std::size_t);
     // Interleave two linked systems on the same Z80 clock timeline. Both
     // finish a frame without running one whole console ahead of its peer.
     static bool runLinkedFramePair(System& left, System& right);
     unsigned stepInstruction();
 private:
+    friend struct StateCodec;
     void selectMapper() { if(autoMapper_) bus_.setMapper(detectMapper(cart_.romCrc32(),cart_.size())); }
     bool autoMapper_=true;
     bool pauseHeld_=false;

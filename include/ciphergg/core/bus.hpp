@@ -8,10 +8,13 @@ namespace ciphergg::core {
 enum class MapperKind : std::uint8_t { Sega=0, Codemasters=1, Korean=2, Eeprom93c46=3, Korean16k=5 };
 // Exact normalized image identity; unknown images use standard Sega banking.
 MapperKind detectMapper(std::uint32_t crc, std::size_t size);
+struct RomPatch { std::uint16_t address; std::uint8_t value; std::int16_t compare; };
 class Bus {
 public:
     void attach(const Cartridge* cartridge) { cartridge_ = cartridge; }
     void reset();
+    void setPatches(std::vector<RomPatch> p){patches_=std::move(p);}
+    void cheatRam(std::uint16_t a,std::uint8_t v){if(a>=0xc000 && a<0xfff8)workRam_[a&0x1fff]=v;}
     void setMapper(MapperKind kind) { mapper_ = kind; reset(); }
     MapperKind mapper() const { return mapper_; }
     void setBios(const std::vector<std::uint8_t>& bytes);
@@ -37,6 +40,10 @@ public:
     std::uint8_t bank(unsigned slot) const { return page_[slot % 3]; }
     std::uint8_t mapperControl() const { return mapperControl_; }
 private:
+    friend struct StateCodec;
+    friend class System;
+    std::vector<RomPatch> patches_;
+    std::uint8_t patched(std::uint16_t address,std::uint8_t value) const;
     const Cartridge* cartridge_ = nullptr;
     Eeprom93c46 eeprom_{};
     std::array<std::uint8_t, kRamBytes> workRam_{};

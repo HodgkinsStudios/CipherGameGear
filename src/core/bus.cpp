@@ -55,6 +55,10 @@ void Bus::setBios(const std::vector<std::uint8_t>& bytes) {
     bios_ = bytes.size() == kBiosBytes ? bytes : std::vector<std::uint8_t>{};
     biosEnabled_ = !bios_.empty();
 }
+std::uint8_t Bus::patched(std::uint16_t a,std::uint8_t v) const {
+    for(const auto& p:patches_)if(p.address==a&&(p.compare<0||p.compare==v))return p.value;
+    return v;
+}
 std::uint8_t Bus::read(std::uint16_t address) const {
     if(address >= 0xc000) {
         // Rare Sega-mapper cartridge RAM overlay ($C000-$FFFF). This is a
@@ -70,14 +74,14 @@ std::uint8_t Bus::read(std::uint16_t address) const {
     if(mapper_ == MapperKind::Codemasters && codemastersRamEnabled_ && address>=0xa000)
         return cartRam_[address & 0x1fff];
     if(mapper_ == MapperKind::Eeprom93c46 && address==0x8000 && (mapperControl_&8))return eeprom_.readPin();
-    if((mapper_ == MapperKind::Sega || mapper_ == MapperKind::Eeprom93c46) && address < 0x0400) return cartridge_->atFixed(address);
-    if(address<0x4000)return cartridge_->atBank(page_[0],address);
-    if(address<0x8000)return cartridge_->atBank(page_[1],address-0x4000);
+    if((mapper_ == MapperKind::Sega || mapper_ == MapperKind::Eeprom93c46) && address < 0x0400) return patched(address,cartridge_->atFixed(address));
+    if(address<0x4000)return patched(address,cartridge_->atBank(page_[0],address));
+    if(address<0x8000)return patched(address,cartridge_->atBank(page_[1],address-0x4000));
     if(mapper_ == MapperKind::Sega && (mapperControl_&0x08)) {
         const std::size_t base=(mapperControl_&4)?kCartBankBytes:0;
         return cartRam_[base+address-0x8000];
     }
-    return cartridge_->atBank(page_[2],address-0x8000);
+    return patched(address,cartridge_->atBank(page_[2],address-0x8000));
 }
 void Bus::write(std::uint16_t address,std::uint8_t value) {
     auto sramWrite=[&](std::size_t offset) {

@@ -8,10 +8,6 @@ if [[ ! "$JOBS" =~ ^[1-9][0-9]*$ ]]; then echo "JOBS must be a positive integer"
 command -v make >/dev/null || { echo 'make is required.' >&2; exit 1; }
 echo '[1/2] Build core and run full core/ABI regressions'
 make -j"$JOBS" core check-core
-echo '[2/2] Build wxWidgets/SDL2 emulator (needs libwxgtk3.2-dev and libsdl2-dev)'
-if ! command -v wx-config >/dev/null || ! command -v sdl2-config >/dev/null; then
- echo 'Missing wx-config/sdl2-config. Core tests passed; install libwxgtk3.2-dev and libsdl2-dev to build GUI.' >&2
- exit 1
-fi
+echo '[2/2] Build CipherGameGear SDL2 desktop frontend'
 make -j"$JOBS" frontend
 echo 'Full developer build complete: build/CipherGameGear and build/libCipherGameGearCore.so'

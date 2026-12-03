@@ -87,4 +87,11 @@ int ciphergg_run_linked_frame_pair(ciphergg_handle* left,ciphergg_handle* right)
     return ciphergg::core::System::runLinkedFramePair(left->system,right->system);
 }
 
+size_t ciphergg_state_size(ciphergg_handle* p){try{return p?p->system.saveState().size():0;}catch(...){return 0;}}
+size_t ciphergg_save_state(ciphergg_handle* p,uint8_t* out,size_t n){try{if(!p)return 0;auto b=p->system.saveState();if(b.empty()||!out||n<b.size())return 0;std::memcpy(out,b.data(),b.size());return b.size();}catch(...){return 0;}}
+int ciphergg_load_state(ciphergg_handle* p,const uint8_t* b,size_t n){try{return p&&p->system.loadState(b,n);}catch(...){return 0;}}
+int ciphergg_set_rom_patches(ciphergg_handle* p,const ciphergg_rom_patch* b,size_t n){try{if(!p||n>256||(n&&!b))return 0;std::vector<ciphergg::core::RomPatch> v;for(size_t i=0;i<n;++i){if(b[i].address>=0xc000||b[i].compare< -1||b[i].compare>255)return 0;v.push_back({b[i].address,b[i].value,b[i].compare});}p->system.bus().setPatches(std::move(v));return 1;}catch(...){return 0;}}
+void ciphergg_write_memory(ciphergg_handle* p,uint16_t a,uint8_t v){if(p)p->system.bus().cheatRam(a,v);}
+unsigned ciphergg_get_audio_mask(ciphergg_handle* p){return p?p->system.audio().mask():0;}
+void ciphergg_set_audio_mask(ciphergg_handle* p,unsigned m){if(p)p->system.audio().setMask(m);}
 }

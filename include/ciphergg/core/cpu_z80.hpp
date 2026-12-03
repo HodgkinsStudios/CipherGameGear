@@ -34,6 +34,7 @@ public:
     unsigned step(const Reader& mem, const Writer& write, const Reader& in, const Writer& out, const Clock& clock={});
     unsigned unsupported() const {return unsupported_;}
 private:
+    friend struct StateCodec;
     Z80Registers r_{};
     std::uint64_t cycles_=0;
     bool irq_=false,nmi_=false,lastLdAIR_=false;

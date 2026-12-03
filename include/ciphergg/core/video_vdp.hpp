@@ -41,6 +41,7 @@ public:
     std::uint8_t peekLineCounter()const{return lineCounter_;}
     std::uint8_t peekIrqState()const{return std::uint8_t((frameIrq_?1:0) | (lineIrq_?2:0) | (interrupt()?4:0));}
 private:
+    friend struct StateCodec;
     void scaleSmsFrame();
     bool smsMode_=false;
     std::array<std::uint32_t,kVdpWidth*224> smsPixels_{};

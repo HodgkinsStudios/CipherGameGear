@@ -150,6 +150,7 @@ public:
     bool serialTransmitBusy()const{return txBusy_;}
 
 private:
+    friend struct StateCodec;
     bool pinOutput(unsigned pin)const{
         if(pin==4&&(serialControl_&0x10))return true;
         if(pin==5&&(serialControl_&0x20))return false;

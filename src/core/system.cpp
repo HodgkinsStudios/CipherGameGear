@@ -1,8 +1,8 @@
 #include "ciphergg/core/system.hpp"
 namespace ciphergg::core {
 System::System(){bus_.attach(&cart_);reset();}
-Result System::loadRom(const std::filesystem::path& path){auto r=cart_.load(path);if(r.ok){bus_.attach(&cart_);selectMapper();std::vector<std::uint8_t> blank(Bus::sramSize(),0);bus_.loadSram(blank.data(),blank.size());bus_.eeprom().eraseContents();reset();}return r;}
-Result System::loadRomBytes(const std::uint8_t* p,std::size_t n){auto r=cart_.loadBytes(p,n);if(r.ok){bus_.attach(&cart_);selectMapper();std::vector<std::uint8_t> blank(Bus::sramSize(),0);bus_.loadSram(blank.data(),blank.size());bus_.eeprom().eraseContents();reset();}return r;}
+Result System::loadRom(const std::filesystem::path& path){auto r=cart_.load(path);if(r.ok){bus_.setPatches({});bus_.attach(&cart_);selectMapper();std::vector<std::uint8_t> blank(Bus::sramSize(),0);bus_.loadSram(blank.data(),blank.size());bus_.eeprom().eraseContents();reset();}return r;}
+Result System::loadRomBytes(const std::uint8_t* p,std::size_t n){auto r=cart_.loadBytes(p,n);if(r.ok){bus_.setPatches({});bus_.attach(&cart_);selectMapper();std::vector<std::uint8_t> blank(Bus::sramSize(),0);bus_.loadSram(blank.data(),blank.size());bus_.eeprom().eraseContents();reset();}return r;}
 Result System::loadBiosImage(const std::vector<std::uint8_t>& image){if(image.size()!=kBiosBytes)return Result::failure("BIOS must be 1,024 bytes.");bios_=image;reset();return Result::success();}
 void System::reset(){bus_.attach(&cart_);bus_.setBios(bios_);bus_.reset();cpu_.reset();
     // The official 1 KiB GG boot firmware clears RAM and initializes SP to

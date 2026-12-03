@@ -5,8 +5,13 @@
 <Target title="Release"><Option output="build/CipherGameGear" prefix_auto="0" extension_auto="0"/><Option type="1"/><Option compiler="gcc"/></Target></Build>
 <MakeCommands><Build command="make -f Makefile frontend"/><CompileFile command="make -f Makefile frontend"/><Clean command="make -f Makefile clean"/><DistClean command="make -f Makefile clean"/></MakeCommands>
 <Unit filename="Makefile"/><Unit filename="include/ciphergg/api.h"/>
-<Unit filename="src/frontend/main.cpp"/><Unit filename="src/frontend/input_dialog.cpp"/>
-<Unit filename="src/frontend/input_dialog.hpp"/><Unit filename="src/frontend/gamepad.cpp"/>
-<Unit filename="src/frontend/gamepad.hpp"/><Unit filename="src/platform/storage.cpp"/>
+<Unit filename="src/frontend/DesktopUi.hpp"/>
+<Unit filename="src/frontend/FramePacer.hpp"/>
+<Unit filename="src/frontend/HostFeatures.hpp"/>
+<Unit filename="src/frontend/LogoData.hpp"/>
+<Unit filename="src/frontend/NativeChooser.hpp"/>
+<Unit filename="src/frontend/main.cpp"/>
+<Unit filename="src/frontend/sdl2_minimal.h"/>
+<Unit filename="src/platform/storage.cpp"/>
 <Unit filename="src/platform/bindings.cpp"/><Extensions><code_completion/></Extensions>
 </Project></CodeBlocks_project_file>

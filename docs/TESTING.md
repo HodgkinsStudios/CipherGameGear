@@ -14,3 +14,14 @@ The active `tests/` sources exercise CPU, hardware, VDP, PSG, mapper, EEPROM, ZI
 The [compatibility table](COMPATIBILITY.md) documents the release boot review and test protocol. Temporary ROM survey scripts, raw captures and historical sweep logs are not part of the release tree. A successful `run_frame` or nonblack capture alone does not establish a title-screen pass.
 
 For desktop acceptance, install the dependencies in [BUILDING.md](BUILDING.md), build with `./build_emulator.sh` and check raw/ZIP loading, optional BIOS boot, audio, display timing, input remapping, gamepad connect/disconnect, SRAM/EEPROM persistence and clean shutdown. The link interface requires a suitable core client. See [validation](VALIDATION.md) for actual release test results.
+
+## v0.3 frontend smoke
+
+The default `make check-core` also runs `test_v03_frontend` (no desktop required). The optional desktop test uses Xvfb, Python Xlib and the SDL dummy audio driver; no commercial ROM or BIOS is needed. Install `xvfb xauth python3-xlib` and optionally `ffmpeg` for AVI stream inspection, then run:
+
+```bash
+./build_emulator.sh
+xvfb-run -a -s '-screen 0 1400x1000x24' python3 scripts/frontend_smoke.py
+```
+
+An optional first argument selects an external authorized test ROM instead of the synthetic fixture. The script creates isolated temporary XDG storage and retains generated files/logs for inspection. Do not run this XTest automation on a live user desktop. The smoke does not certify physical audio, gamepad behavior, every menu command or full commercial game compatibility.

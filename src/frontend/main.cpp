@@ -1,239 +1,165 @@
-#include "ciphergg/api.h"
-#include "ciphergg/platform/bindings.hpp"
-#include "ciphergg/platform/storage.hpp"
-#include "gamepad.hpp"
-#include "input_dialog.hpp"
-#include <wx/wx.h>
-#include <wx/dcbuffer.h>
-#include <wx/filedlg.h>
-#include <wx/timer.h>
-#include <SDL.h>
-#include <chrono>
+// CipherGameGear desktop frontend. Visual primitives adapted from CipherNES Ubuntu (MIT).
+#include "DesktopUi.hpp"
+#include "NativeChooser.hpp"
+#include "HostFeatures.hpp"
+#include "FramePacer.hpp"
+#include "LogoData.hpp"
 #include <array>
-#include <set>
-#include <vector>
-#include <cstring>
-#include <filesystem>
-
-namespace ciphergg::frontend {
+#include "ciphergg/platform/bindings.hpp"
+#include <cmath>
+#include <ctime>
+#include <memory>
+#include <thread>
+#include <utility>
+using namespace desktop;
+using namespace ggui;
 namespace {
-enum MenuIds { ID_ROM=wxID_HIGHEST+1,ID_BIOS,ID_RESET,ID_INPUT,ID_MAPPER_SEGA,ID_MAPPER_CODEMASTERS,ID_MAPPER_KOREAN,ID_MAPPER_EEPROM,ID_MAPPER_AUTO,ID_MAPPER_KOREAN16K };
-class LcdDisplay final : public wxPanel {
+constexpr int Bar=38, Status=30, Item=32, Actions=15;
+const char* actionNames[Actions]={"UP","DOWN","LEFT","RIGHT","BUTTON 1","BUTTON 2","START","SAVE STATE","LOAD STATE","NEXT SLOT","SCREENSHOT","RECORD","STOP RECORD","REWIND","FAST FORWARD"};
+struct Binding {SDL_Scancode key=0;PadBinding pad;};
+using Bindings=std::array<Binding,Actions>;
+struct Menu {std::string title;std::vector<std::pair<int,std::string>> items;};
+struct Row {SDL_Rect r;int action;};
+struct Code {std::string text;Cheat code;bool enabled=true;};
+enum Cmd {Open=1,Bios,Reset,Quit,Input=20,RecordToast,RecordTimer,CustomAVI=24,Full=30,Stretch,Window,Pause,Mute,Save,Load,NextSlot,Shot,Record,StopRec,Speed100,Speed50,Speed25,Slot1=50,Slot2,Slot3,Slot4,Slot5,Hardware=60,AutoRegion,Export,Japan,Mapper0=80,Mapper1,Mapper2,Mapper3,MapperAuto,Mapper5,TasStart=110,TasStop,TasPlay,TasStopPlay,TasReset,Cheats=120,Genie,EnableCheats,About=130,Back=140,ResetBindings,Unassign,SaveBindings,CheatAddGG,CheatAddPAR,CheatRemove,CheatToggle,GGDecode,GGEncode,GGUse,GGClear,Audio1=180,Audio2,Audio3,AudioNoise,GroupSpeed=190,GroupSlot,GroupAudio,DefaultAVI,CheatUpdate};
+enum Panel {Game,Controller,Settings,CheatPanel,GeniePanel,Info};
+enum FileKind {RomFile,BiosFile,MovieFile,FolderFile};
+struct Deleter{void operator()(ciphergg_handle* h)const{ciphergg_destroy(h);}};
+class App {
+    SDLApi s;SDL_Window* win=nullptr;SDL_Renderer* ren=nullptr;SDL_Texture* tex=nullptr,*logo=nullptr;SDL_AudioDeviceID audio=0;
+    std::unique_ptr<ciphergg_handle,Deleter> core{ciphergg_create()};
+    fs::path root=dataRoot(),romPath,savePath,aviDirectory;std::string romId,display="NO ROM",notice;Uint32 noticeUntil=0;
+    int w=1100,h=720,mx=0,my=0,menu=-1,submenu=-1,displayMode=0,slot=1,speed=100,texHeight=0,recordHeight=0;bool running=true,focused=true,paused=false,muted=false,recordTimer=false,recordToast=true,autoRegion=false,showMenus=true,resetBeforeMovie=false,cheatsEnabled=false;
+    Panel panel=Game;int scroll=0;NativeChooser chooser;
+    std::string field[4];int activeField=-1,selectedCheat=-1,captureIndex=-1;bool capturePad=false;
+    Bindings binds{},working{};std::vector<HostController> pads;int assigned=-1;int mapper=CIPHERGG_MAPPER_AUTO;bool padReady=false;SDL_Rect gameRect{};
+    std::vector<Menu> menus;std::vector<Row> hits;size_t menuHitStart=0;std::vector<Code> codes;History history;Movie movie;Bytes prePlayback;int tas=0;size_t movieCursor=0;AviWriter avi;fs::path recordingPath;std::vector<int16_t> pcm;std::array<bool,8> prevSpecial{};double audioPhase=0;int lastSpeed=100;bool wasRewind=false,dirty=true;uint64_t frames=0,late=0,rebases=0,recordStarted=0,recordFrames=0;uint64_t audioDiscarded=0,audioMaxQueued=0;
+    FramePacer::Time next=FramePacer::now();uint64_t fraction=0;int limit=0;bool unpaced=false;std::string preview,uiCapture;
+    ciphergg_handle* c(){return core.get();} bool loaded(){return ciphergg_state(c())!=CIPHERGG_STATE_EMPTY;} bool pal(){return false;}
+    void toast(std::string t){notice=std::move(t);noticeUntil=s.GetTicks()+3000;dirty=true;std::cerr<<notice<<'\n';}
+    void clearAudio(){if(audio)s.ClearQueuedAudio(audio);audioPhase=0;}
+    void resetClock(){next=FramePacer::now();fraction=0;clearAudio();}
+    void clearHistory(){history.clear();wasRewind=false;}
+    void stopCapture(){if(avi.isOpen()){bool good=avi.healthy();avi.close();good=good&&avi.finalized();toast(good?"VIDEO SAVED: "+recordingPath.filename().string():"VIDEO CLOSED - SIZE OR I/O LIMIT");}}
+    void stopMovie(){if(tas==2&&!prePlayback.empty()){std::string e;restore(c(),prePlayback,e);prePlayback.clear();applyCheats();}if(tas==1){auto path=uniquePath("TAS",".tas");if(atomicWrite(path,encodeMovie(movie)))toast("TAS SAVED: "+path.filename().string());else toast("TAS SAVE FAILED");}tas=0;movie={};movieCursor=0;clearHistory();}
+    void barrier(){stopCapture();stopMovie();clearHistory();resetClock();}
+    void setPanel(Panel p){panel=p;menu=submenu=-1;captureIndex=-1;activeField=-1; s.StopTextInput();if(p==Controller)working=binds;if(!tas)ciphergg_set_input(c(),0);resetClock();dirty=true;}
+    void defaults(Bindings& b){b={};int k[]={SDL_SCANCODE_UP,SDL_SCANCODE_DOWN,SDL_SCANCODE_LEFT,SDL_SCANCODE_RIGHT,SDL_SCANCODE_Z,SDL_SCANCODE_X,SDL_SCANCODE_RETURN,SDL_SCANCODE_F5,SDL_SCANCODE_F8,SDL_SCANCODE_F6,SDL_SCANCODE_F9,SDL_SCANCODE_F10,SDL_SCANCODE_F12,SDL_SCANCODE_R,SDL_SCANCODE_T};for(int i=0;i<Actions;++i)b[i].key=k[i];for(int i=0;i<4;++i)b[i].pad={PAD_BIND_STANDARD_DIRECTION,i,0};b[4].pad={PAD_BIND_GAMEPAD_BUTTON,SDL_CONTROLLER_BUTTON_A,0};b[5].pad={PAD_BIND_GAMEPAD_BUTTON,SDL_CONTROLLER_BUTTON_B,0};b[6].pad={PAD_BIND_GAMEPAD_BUTTON,SDL_CONTROLLER_BUTTON_START,0};}
+    // Keep the legacy rewind field in desktop.ini for positional compatibility; ignore its value.
+    void loadConfig(){defaults(binds);std::ifstream f(root/"config/desktop.ini");if(!f){ciphergg::platform::Bindings old;if(old.load(ciphergg::platform::bindingsFile()))for(int i=0;i<7;++i){auto b=old.at(static_cast<ciphergg::platform::Action>(i));int k=b.keyboard;int sc=k==314?SDL_SCANCODE_LEFT:k==315?SDL_SCANCODE_UP:k==316?SDL_SCANCODE_RIGHT:k==317?SDL_SCANCODE_DOWN:k==13?SDL_SCANCODE_RETURN:k==32?44:k==8?42:k==9?43:k>='A'&&k<='Z'?k-'A'+4:k>='0'&&k<='9'?(k=='0'?39:k-'1'+30):0;if(!sc&&k!=0)sc=binds[i].key;binds[i]={sc,PadBinding(b.gamepad.kind==ciphergg::platform::PadKind::Button?PAD_BIND_GAMEPAD_BUTTON:PAD_BIND_GAMEPAD_AXIS,b.gamepad.index,b.gamepad.kind==ciphergg::platform::PadKind::AxisNegative?-1:1)};}return;}std::string tag;int i,k,a,b,d;while(f>>tag){if(tag=="bind"){if(!(f>>i>>k>>a>>b>>d))break;if(i>=0&&i<Actions&&k>=0&&k<512&&a>=0&&a<=6&&b>=-1&&b<256&&d>=-1&&d<=8)binds[i]={k,PadBinding(a,b,d)};}else if(tag=="settings"){int ar,mu,rt,st,region,to;unsigned mask;if(f>>ar>>mu>>rt>>st>>region>>mapper>>mask>>to){autoRegion=ar!=0;muted=mu!=0;recordTimer=rt!=0;recordToast=to!=0;slot=std::clamp(st,1,5);ciphergg_set_region(c(),region);if(mapper<0||mapper>5)mapper=4;ciphergg_set_mapper(c(),mapper);ciphergg_set_audio_mask(c(),mask);}}else if(tag=="avi"){std::string v;if(f>>std::quoted(v))aviDirectory=normalizedOutput(v,root/"Videos");}else{std::string discard;std::getline(f,discard);}}}
+    bool saveConfig(){std::ostringstream o;o<<"settings "<<autoRegion<<' '<<muted<<' '<<recordTimer<<' '<<slot<<' '<<ciphergg_get_region(c())<<' '<<mapper<<' '<<ciphergg_get_audio_mask(c())<<' '<<recordToast<<'\n';for(int i=0;i<Actions;++i){auto b=binds[i];o<<"bind "<<i<<' '<<b.key<<' '<<b.pad.kind<<' '<<b.pad.control<<' '<<b.pad.direction<<'\n';}o<<"avi "<<std::quoted(aviDirectory.string())<<'\n';return atomicText(root/"config/desktop.ini",o.str());}
+    fs::path uniquePath(const char* dir,const char* ext){std::error_code ec;fs::create_directories(root/dir,ec);auto base=romId.empty()?"GG":romId;auto outDir=std::string(dir)=="Videos"&&!aviDirectory.empty()?aviDirectory:root/dir;fs::create_directories(outDir,ec);auto p=outDir/(base+"-"+std::to_string(std::time(nullptr))+ext);for(int i=1;fs::exists(p,ec);++i)p=outDir/(base+"-"+std::to_string(std::time(nullptr))+"-"+std::to_string(i)+ext);return p;}
+    void saveSram(){if(romPath.empty()||tas==2)return;auto p=savePath;if(p.empty())return;if(ciphergg_sram_dirty(c())){Bytes b(ciphergg_sram_size(c()));if(ciphergg_sram_export(c(),b.data(),b.size())==b.size()&&ciphergg::platform::writeSramFile(p,b.data(),b.size()).ok)ciphergg_sram_mark_clean(c());else toast("SRAM SAVE FAILED");}if(ciphergg_eeprom_dirty(c())){p.replace_extension(".eeprom");Bytes b(ciphergg_eeprom_size(c()));if(ciphergg_eeprom_export(c(),b.data(),b.size())==b.size()&&ciphergg::platform::writeEepromFile(p,b.data(),b.size()).ok)ciphergg_eeprom_mark_clean(c());else toast("EEPROM SAVE FAILED");}}
+    void importSram(){auto p=savePath;Bytes b;if(ciphergg::platform::readSramFile(p,b).ok)ciphergg_sram_import(c(),b.data(),b.size());importEeprom();}
+    void importEeprom(){if(!ciphergg_eeprom_size(c())||romPath.empty())return;auto p=savePath;if(p.empty())return;p.replace_extension(".eeprom");Bytes b;if(ciphergg::platform::readEepromFile(p,b).ok)ciphergg_eeprom_import(c(),b.data(),b.size());}
+    void applyCheats(){std::vector<ciphergg_rom_patch> p;if(cheatsEnabled)for(auto& x:codes)if(x.enabled&&!x.code.ram)p.push_back({x.code.address,x.code.value,int16_t(x.code.compare)});ciphergg_set_rom_patches(c(),p.data(),p.size());}
+    void loadCodes(){selectedCheat=-1;scroll=0;codes.clear();cheatsEnabled=false;std::ifstream f(root/"Cheats"/(romId+".txt"));std::string type,t;int on;while(codes.size()<256&&f>>type>>on>>t){Cheat code;if((type=="GG"?decodeGG(t,code):type=="PAR"&&decodePAR(t,code)))codes.push_back({t,code,on!=0});}applyCheats();}
+    void saveCodes(){if(romId.empty())return;std::ostringstream o;for(auto& x:codes)o<<(x.code.ram?"PAR":"GG")<<' '<<x.enabled<<' '<<x.text<<'\n';if(!atomicText(root/"Cheats"/(romId+".txt"),o.str()))toast("CHEAT SAVE FAILED");}
+    bool loadRom(const fs::path& p){auto id=identity(p);if(id.empty()){toast("CANNOT READ ROM");return false;}if(tas==2)stopMovie();saveSram();if(!ciphergg_load_rom(c(),p.c_str())){toast(ciphergg_last_error(c()));return false;}barrier();romPath=p;savePath=ciphergg::platform::saveFileForRom(p);romId=id;display=p.filename().string();if(autoRegion)ciphergg_set_region(c(),lowerText(display).find("(japan)")!=std::string::npos);importSram();loadCodes();paused=false;setPanel(Game);s.SetWindowTitle(win,("CipherGameGear - "+display).c_str());toast("ROM LOADED: "+display);return true;}
+    void loadMedia(const fs::path& p,FileKind){auto b=read(p,1024);if(b.size()!=1024){toast("GAME GEAR BIOS MUST BE 1024 BYTES");return;}saveSram();barrier();if(!ciphergg_load_bios_bytes(c(),b.data(),b.size())){toast(ciphergg_last_error(c()));return;}if(!atomicWrite(ciphergg::platform::biosFile(),b))toast("BIOS PERSISTENCE FAILED");else toast("BIOS LOADED");paused=false;setPanel(Game);}
+    void openBrowser(FileKind k){
+        menu=submenu=-1;dirty=true;resetClock();
+        if(!tas)ciphergg_set_input(c(),0);
+        const char* titles[]={"Load Sega Game Gear ROM","Load Game Gear BIOS","Open TAS Recording","Configure Output Location"};
+        std::error_code ec;
+        fs::path initial=k==FolderFile?(aviDirectory.empty()?root/"Videos":aviDirectory):k==MovieFile?root/"TAS":romPath.empty()?fs::path(getenv("HOME")?getenv("HOME"):"/"):romPath.parent_path();
+        if(k==FolderFile||k==MovieFile)fs::create_directories(initial,ec);
+        if(!fs::is_directory(initial,ec))initial=getenv("HOME")?getenv("HOME"):"/";
+        bool suspended=displayMode&&s.SetWindowFullscreen(win,0)==0;
+        std::vector<const char*> patterns=k==MovieFile?std::vector<const char*>{"*.tas","*.TAS"}:k==BiosFile?std::vector<const char*>{"*.gg","*.GG","*.bin","*.BIN","*.rom","*.ROM","*.bios","*.BIOS"}:std::vector<const char*>{"*.gg","*.GG","*.sms","*.SMS","*.bin","*.BIN","*.rom","*.ROM","*.zip","*.ZIP","*.bios","*.BIOS"};
+        auto result=chooser.choose(titles[k],initial,k==FolderFile,patterns);
+        if(suspended&&s.SetWindowFullscreen(win,SDL_WINDOW_FULLSCREEN_DESKTOP)!=0){displayMode=0;showMenus=true;toast("FULLSCREEN RESTORE FAILED");}
+        if(auto raise=reinterpret_cast<void(*)(SDL_Window*)>(dlsym(s.library,"SDL_RaiseWindow")))raise(win);
+        // Consume stale chooser keystrokes/clicks, but retain close/drop/hotplug events.
+        if(auto pump=reinterpret_cast<void(*)()>(dlsym(s.library,"SDL_PumpEvents")))pump();
+        if(auto flush=reinterpret_cast<void(*)(Uint32,Uint32)>(dlsym(s.library,"SDL_FlushEvents")))flush(SDL_KEYDOWN,SDL_MOUSEWHEEL);
+        if(auto reset=reinterpret_cast<void(*)()>(dlsym(s.library,"SDL_ResetKeyboard")))reset();
+        prevSpecial.fill(false);
+        resetClock();dirty=true;
+        if(result.result==NativeChoice::Unavailable){toast("NATIVE FILE CHOOSER FAILED - CHECK GTK3 RUNTIME");return;}
+        if(result.result!=NativeChoice::Selected)return;
+        const auto& p=result.path;
+        if(k==FolderFile){
+            if(!fs::is_directory(p,ec)){toast("DIRECTORY NOT FOUND");return;}
+            aviDirectory=normalizedOutput(p,root/"Videos");
+            toast(saveConfig()?(aviDirectory.empty()?"DEFAULT AVI FOLDER":"AVI FOLDER SET"):"OUTPUT SETTINGS SAVE FAILED");
+        }else if(k==RomFile)loadRom(p);
+        else if(k==MovieFile){Movie m;std::string e;auto before=snapshot(c());if(before.empty()||!decodeMovie(read(p),m)||!restore(c(),m.start,e)){toast("INVALID TAS OR MEDIA MISMATCH: "+e);return;}barrier();prePlayback=std::move(before);movie=std::move(m);tas=2;movieCursor=0;paused=false;setPanel(Game);toast("TAS PLAYBACK");}
+        else loadMedia(p,k);
+    }
+    void refreshPads(){if(!padReady)return;SDL_JoystickID old=assigned>=0&&assigned<int(pads.size())?pads[assigned].instanceId:-1;for(auto& p:pads){if(p.gamepad)s.GameControllerClose(p.gamepad);else if(p.joystick)s.JoystickClose(p.joystick);}pads.clear();for(int i=0;i<s.NumJoysticks();++i){HostController p;if(s.IsGameController(i)){p.gamepad=s.GameControllerOpen(i);if(p.gamepad)p.joystick=s.GameControllerGetJoystick(p.gamepad);}if(!p.joystick)p.joystick=s.JoystickOpen(i);if(!p.joystick)continue;p.mapped=p.gamepad;p.instanceId=s.JoystickInstanceID(p.joystick);const char* n=s.JoystickNameForIndex(i);p.name=n?n:"JOYSTICK";p.axes=s.JoystickNumAxes(p.joystick);p.buttons=s.JoystickNumButtons(p.joystick);p.hats=s.JoystickNumHats(p.joystick);pads.push_back(p);}assigned=pads.empty()?-1:0;for(size_t i=0;i<pads.size();++i)if(pads[i].instanceId==old)assigned=int(i);if(!tas)ciphergg_set_input(c(),0);prevSpecial.fill(false);dirty=true;}
+    bool padDown(PadBinding b){int ix=assigned;if(ix<0||ix>=int(pads.size()))return false;auto& p=pads[ix];auto axis=[&](int i){return p.gamepad?s.GameControllerGetAxis(p.gamepad,i):i>=0&&i<p.axes?s.JoystickGetAxis(p.joystick,i):0;};if(b.kind==PAD_BIND_STANDARD_DIRECTION&&b.control>=0&&b.control<4){int i=b.control;bool d=p.gamepad?s.GameControllerGetButton(p.gamepad,SDL_CONTROLLER_BUTTON_DPAD_UP+i):p.hats&&(s.JoystickGetHat(p.joystick,0)&(i==0?SDL_HAT_UP:i==1?SDL_HAT_DOWN:i==2?SDL_HAT_LEFT:SDL_HAT_RIGHT));return d||(i%2?axis(i<2?1:0)>16000:axis(i<2?1:0)<-16000);}if(b.kind==PAD_BIND_GAMEPAD_BUTTON)return p.gamepad?b.control>=0&&b.control<=20&&s.GameControllerGetButton(p.gamepad,b.control):b.control>=0&&b.control<p.buttons&&s.JoystickGetButton(p.joystick,b.control);if(b.kind==PAD_BIND_GAMEPAD_AXIS)return b.control>=0&&b.control<6&&axis(b.control)*b.direction>16000;if(b.kind==PAD_BIND_JOYSTICK_BUTTON)return b.control>=0&&b.control<p.buttons&&s.JoystickGetButton(p.joystick,b.control);if(b.kind==PAD_BIND_JOYSTICK_AXIS)return b.control>=0&&b.control<p.axes&&s.JoystickGetAxis(p.joystick,b.control)*b.direction>16000;if(b.kind==PAD_BIND_JOYSTICK_HAT)return b.control>=0&&b.control<p.hats&&(s.JoystickGetHat(p.joystick,b.control)&b.direction);return false;}
+    bool down(int i){if(!focused)return false;auto b=binds[i];int n=0;auto k=s.GetKeyboardState(&n);bool key=b.key>0&&b.key<n&&k[b.key];if(assigned>=0)return padDown(b.pad)||(i>=7&&key);return key;}
+    uint16_t inputs(){uint16_t mask=0;for(int i=0;i<7;++i)if(down(i))mask|=1u<<i;return mask;}
+    void setInputs(uint16_t mask){ciphergg_set_input(c(),mask&127);}
+    void setFullscreen(int m){if(displayMode==m)m=0;if((displayMode==0)!=(m==0)&&s.SetWindowFullscreen(win,m?SDL_WINDOW_FULLSCREEN_DESKTOP:0)!=0){toast("FULLSCREEN FAILED");return;}displayMode=m;menu=submenu=-1;showMenus=!m;resetClock();dirty=true;}
+    void saveState(){if(!loaded()||romId.empty()||tas){toast("LOAD GAME AND STOP TAS FIRST");return;}auto p=root/"SaveState"/(romId+"-slot"+std::to_string(slot)+".state");auto b=snapshot(c());toast(!b.empty()&&atomicWrite(p,b)?"STATE SAVED - SLOT "+std::to_string(slot):"STATE SAVE FAILED");}
+    void loadState(){if(!loaded()||romId.empty()||tas){toast("LOAD GAME AND STOP TAS FIRST");return;}std::string e;auto p=root/"SaveState"/(romId+"-slot"+std::to_string(slot)+".state");if(!restore(c(),read(p),e)){toast(e);return;}barrier();applyCheats();paused=false;ciphergg_set_paused(c(),0);toast("STATE LOADED - SLOT "+std::to_string(slot));}
+    const uint32_t* framebuffer(uint32_t* a,uint32_t* b){*a=CIPHERGG_WIDTH;*b=CIPHERGG_HEIGHT;return ciphergg_framebuffer(c());}
+    void screenshot(){uint32_t a,b;auto p=framebuffer(&a,&b);if(!loaded()){toast("LOAD A GAME FIRST");return;}auto file=uniquePath("Screenshots",".png");toast(writePng(file.string(),p,a,b)?"SCREENSHOT SAVED":"SCREENSHOT FAILED");}
+    void startRecord(){if(!loaded()||tas||avi.isOpen()){toast("VIDEO REQUIRES GAME AND IDLE TAS");return;}uint32_t a,b;framebuffer(&a,&b);recordHeight=b;recordFrames=0;recordStarted=s.GetTicks();recordingPath=uniquePath("Videos",".avi");if(!avi.open(recordingPath.string(),a,b,FramePacer::denominator(pal()),48000,228*(pal()?313:262))){toast("VIDEO OPEN FAILED");return;}clearHistory();if(recordToast)toast("RECORDING VIDEO");}
+    void startMovie(){if(!loaded()||romId.empty()||cheatsEnabled||tas||avi.isOpen()||ciphergg_get_audio_mask(c())!=15){toast("TAS REQUIRES GAME, ALL CHANNELS, CHEATS OFF");return;}if(resetBeforeMovie){saveSram();ciphergg_reset(c());}movie={snapshot(c()),{}};if(movie.start.empty()){toast("TAS SNAPSHOT FAILED");return;}tas=1;paused=false;movieCursor=0;clearHistory();resetClock();toast("TAS RECORDING");}
+    void hardware(int command){barrier();saveSram();if(command==AutoRegion){autoRegion=!autoRegion;if(autoRegion&&!romPath.empty())ciphergg_set_region(c(),lowerText(display).find("(japan)")!=std::string::npos);}else if(command==Export||command==Japan){autoRegion=false;ciphergg_set_region(c(),command==Japan);}else if(command>=Mapper0&&command<=Mapper5){mapper=command-Mapper0;ciphergg_set_mapper(c(),mapper);importEeprom();}paused=false;saveConfig();toast("HARDWARE CONFIGURATION UPDATED");}
+    void dispatch(int cmd){if(cmd>=GroupSpeed&&cmd<=GroupAudio){submenu=cmd;dirty=true;return;}menu=submenu=-1;dirty=true;if(cmd>=Audio1&&cmd<=AudioNoise){if(tas){toast("STOP TAS FIRST");return;}ciphergg_set_audio_mask(c(),ciphergg_get_audio_mask(c())^(1u<<(cmd-Audio1)));clearAudio();clearHistory();saveConfig();return;}if((cmd>=AutoRegion&&cmd<=Japan)||(cmd>=Mapper0&&cmd<=Mapper5)){hardware(cmd);return;}if(cmd>=Slot1&&cmd<=Slot5){slot=cmd-Slot1+1;saveConfig();return;}switch(cmd){case Open:openBrowser(RomFile);break;case Bios:openBrowser(BiosFile);break;case Reset:barrier();saveSram();ciphergg_reset(c());paused=false;toast("SYSTEM RESET");break;case Quit:running=false;break;case Input:setPanel(Controller);break;case Hardware:setPanel(Settings);break;case About:setPanel(Info);break;case Window:setFullscreen(0);break;case Full:setFullscreen(1);break;case Stretch:setFullscreen(2);break;case Pause:paused=!paused;resetClock();break;case Mute:muted=!muted;clearAudio();saveConfig();break;case Save:saveState();break;case Load:loadState();break;case NextSlot:slot=slot%5+1;saveConfig();toast("SLOT "+std::to_string(slot));break;case Shot:screenshot();break;case Record:startRecord();break;case StopRec:stopCapture();break;case RecordTimer:recordTimer=!recordTimer;saveConfig();break;case RecordToast:recordToast=!recordToast;saveConfig();break;case CustomAVI:openBrowser(FolderFile);break;case DefaultAVI:aviDirectory.clear();toast(saveConfig()?"DEFAULT AVI FOLDER":"OUTPUT SETTINGS SAVE FAILED");break;case Speed100:case Speed50:case Speed25:speed=cmd==Speed100?100:cmd==Speed50?50:25;resetClock();break;case TasStart:startMovie();break;case TasStop:case TasStopPlay:stopMovie();break;case TasPlay:if(!loaded()||tas||cheatsEnabled||ciphergg_get_audio_mask(c())!=15)toast("TAS REQUIRES GAME, ALL CHANNELS, CHEATS OFF");else openBrowser(MovieFile);break;case TasReset:resetBeforeMovie=!resetBeforeMovie;break;case Cheats:if(!romId.empty()&&!tas){setPanel(CheatPanel);field[0].clear();}else toast("LOAD ROM AND STOP TAS FIRST");break;case Genie:setPanel(GeniePanel);for(auto& f:field)f.clear();break;case EnableCheats:if(tas){toast("STOP TAS FIRST");break;}cheatsEnabled=!cheatsEnabled;applyCheats();clearHistory();break;case Back:if(panel==Controller)binds=working;setPanel(Game);break;case ResetBindings:defaults(working);captureIndex=-1;break;case Unassign:if(captureIndex>=0){if(capturePad)working[captureIndex].pad={};else working[captureIndex].key=0;captureIndex=-1;}break;case SaveBindings:binds=working;toast(saveConfig()?"BINDINGS SAVED":"BINDING SAVE FAILED");break;case CheatAddGG:case CheatAddPAR:{Cheat x;if(codes.size()>=256||!(cmd==CheatAddGG?decodeGG(field[0],x):decodePAR(field[0],x))){toast("INVALID OR UNSUPPORTED CODE");break;}std::string t=field[0];t.erase(std::remove(t.begin(),t.end(),' '),t.end());codes.push_back({t,x,true});field[0].clear();applyCheats();saveCodes();clearHistory();break;}case CheatUpdate:if(selectedCheat>=0&&selectedCheat<int(codes.size())){auto& old=codes[selectedCheat];Cheat x;if(!(old.code.ram?decodePAR(field[0],x):decodeGG(field[0],x))){toast("INVALID CODE");break;}auto t=field[0];t.erase(std::remove(t.begin(),t.end(),' '),t.end());old={t,x,old.enabled};applyCheats();saveCodes();clearHistory();toast("CODE UPDATED");}break;case CheatRemove:if(selectedCheat>=0&&selectedCheat<int(codes.size())){codes.erase(codes.begin()+selectedCheat);selectedCheat=-1;applyCheats();saveCodes();clearHistory();}break;case CheatToggle:if(selectedCheat>=0&&selectedCheat<int(codes.size())){codes[selectedCheat].enabled=!codes[selectedCheat].enabled;applyCheats();saveCodes();clearHistory();}break;case GGDecode:{Cheat x;if(!decodeGG(field[0],x)){toast("INVALID GAME GENIE CODE");break;}field[1]=hex(x.address,4);field[2]=hex(x.value,2);field[3]=x.compare<0?"":hex(x.compare,2);break;}case GGEncode:{unsigned a,v,r=0;if(!hexNumber(field[1],a)||a>=0xc000||!hexNumber(field[2],v)||v>255||(!field[3].empty()&&(!hexNumber(field[3],r)||r>255))){toast("INVALID ADDRESS OR BYTE");break;}field[0]=encodeGG({false,uint16_t(a),uint8_t(v),field[3].empty()?-1:int(r)});break;}case GGUse:{Cheat x;if(romId.empty()||tas||codes.size()>=256||!decodeGG(field[0],x)){toast("LOAD ROM AND ENTER VALID CODE");break;}codes.push_back({field[0],x,true});applyCheats();saveCodes();clearHistory();toast("CODE ADDED");break;}case GGClear:for(auto& f:field)f.clear();break;default:break;}}
+    void buildMenus(){
+        menus={
+            {"File",{{Open,"Load ROM"},{Reset,"Reset"},{Bios,"Load Game Gear BIOS"},{Quit,"Quit"}}},
+            {"Input",{{Input,"Controller Input"}}},
+            {"Configure",{{Input,"Controller Input"},{Hardware,"Game Gear Hardware"},{Full,"Full Screen"},{Stretch,"Full Screen (Stretched)"},{Window,"Windowed"},{GroupSpeed,"Emulator Speed"}}},
+            {"System",{{Pause,"Pause Emulation"},{Save,"Save State"},{Load,"Load State"},{GroupSlot,"Save State Slot"}}},
+            {"Record",{{Record,"Record"},{Shot,"Screenshot"},{StopRec,"Stop Recording"},{RecordToast,"Record With Toast"},{RecordTimer,"Record With Timer"},{CustomAVI,"Configure Output Location"},{DefaultAVI,"Set Default Output Location"}}},
+            {"Audio",{{Mute,"Mute"},{GroupAudio,"PSG Channels"}}},
+            {"TAS",{{TasStart,"Record Inputs"},{TasStop,"Stop Recording Inputs"},{TasPlay,"View Recorded Inputs"},{TasStopPlay,"Stop Viewing Inputs"},{TasReset,"Reset Before Input Recording"}}},
+            {"Cheats",{{Cheats,"Configure Cheat Codes"},{Genie,"Game Genie Encoder/Decoder"},{EnableCheats,"Enable Cheats"}}},
+            {"Help",{{About,"About"}}}};
+    }
+    std::vector<std::pair<int,std::string>> subItems(int id){
+        switch(id){case GroupSpeed:return {{Speed100,"100%"},{Speed50,"50%"},{Speed25,"25%"}};
+        case GroupSlot:return {{Slot1,"1"},{Slot2,"2"},{Slot3,"3"},{Slot4,"4"},{Slot5,"5"}};
+        case GroupAudio:return {{Audio1,"PSG Tone 1"},{Audio2,"PSG Tone 2"},{Audio3,"PSG Tone 3"},{AudioNoise,"PSG Noise"}};
+        default:return {};}
+    }
+    bool checked(int cmd){if(cmd>=Audio1&&cmd<=AudioNoise)return (ciphergg_get_audio_mask(c())>>(cmd-Audio1))&1;switch(cmd){case Full:return displayMode==1;case Stretch:return displayMode==2;case Window:return !displayMode;case Pause:return paused;case Mute:return muted;case RecordToast:return recordToast;case RecordTimer:return recordTimer;case DefaultAVI:return aviDirectory.empty();case TasReset:return resetBeforeMovie;case EnableCheats:return cheatsEnabled;case Speed100:return speed==100;case Speed50:return speed==50;case Speed25:return speed==25;case AutoRegion:return autoRegion;case Export:return ciphergg_get_region(c())==0;case Japan:return ciphergg_get_region(c())==1;default:if(cmd>=Mapper0&&cmd<=Mapper5)return mapper==(cmd-Mapper0);if(cmd>=Slot1&&cmd<=Slot5)return slot==cmd-Slot1+1;return false;}}
+    void txt(int x,int y,std::string t,int scale=2,int r=232,int g=239,int b=245,int maxW=0){if(maxW>0&&int(t.size())*6*scale>maxW){int n=std::max(0,maxW/(6*scale));t=t.substr(0,n);}drawText(s,ren,x,y,t,scale,r,g,b);}
+    void box(SDL_Rect r,int red=12,int g=20,int b=32){drawPanel(s,ren,r,red,g,b);}
+    void button(SDL_Rect r,std::string t,int id){drawButton(s,ren,r,t,pointInRect(mx,my,r));hits.push_back({r,id});}
+    void toggleButton(SDL_Rect r,const std::string& t,int id,bool on){
+        drawButton(s,ren,r,"",pointInRect(mx,my,r));hits.push_back({r,id});
+        int scale=textWidth(t,2)<=r.w-56?2:1;
+        txt(r.x+10,r.y+(r.h-7*scale)/2,t,scale,238,244,250,r.w-56);
+        if(on)txt(r.x+r.w-46,r.y+(r.h-14)/2,"[X]",2,238,244,250);
+    }
+    void fieldBox(int i,SDL_Rect r,const std::string& title){drawTextBox(s,ren,r,title,field[i],activeField==i);hits.push_back({r,2000+i});}
+    void heading(const std::string& t,const std::string& sub){box({0,Bar,w,h-Bar-Status},9,15,24);txt(24,Bar+18,t,3,102,196,255);txt(24,Bar+52,sub,2,180,207,228,w-48);}
+    void bottom(const std::vector<std::pair<int,std::string>>& b){int bw=(w-40-int(b.size()-1)*10)/int(b.size());for(size_t i=0;i<b.size();++i)button({20+int(i)*(bw+10),h-Status-50,bw,34},b[i].second,b[i].first);}
+    void drawInput(){heading("CONTROLLER INPUT","SELECT KEY OR PAD CELL TO REMAP. ESC CANCELS CAPTURE.");int cw=std::min(900,w-40),x=(w-cw)/2;box({x,115,cw,h-Status-175},13,24,37);txt(x+12,126,"GAME GEAR BUILT-IN CONTROLS",2,118,239,146);std::string name=assigned<0?"KEYBOARD":pads[assigned].name;button({x+10,147,cw-20,26},"DEVICE: "+name,3000);int rh=std::min(29,(h-Status-235)/Actions);for(int i=0;i<Actions;++i){int y=183+i*rh,keyX=x+cw*42/100,keyW=cw*24/100,padX=keyX+keyW+5,padW=x+cw-10-padX;txt(x+10,y+5,actionNames[i],2,down(i)?118:180,down(i)?239:207,228,keyX-x-14);auto& b=working[i];button({keyX,y,keyW,rh-2},captureIndex==i&&!capturePad?"PRESS KEY":scancodeName(b.key),4000+i*2);button({padX,y,padW,rh-2},captureIndex==i&&capturePad?"PRESS PAD":padBindingName(b.pad),4001+i*2);}bottom({{ResetBindings,"RESET DEFAULTS"},{Unassign,"UNASSIGN"},{SaveBindings,"SAVE"},{Back,"RETURN"}});}
+    void drawSettings(){heading("GAME GEAR HARDWARE","MAPPER CHANGES RESET THE SYSTEM. NTSC CLOCK / 160X144 LCD.");int cw=(w-60)/3;std::vector<std::vector<std::pair<int,std::string>>> cols={{{AutoRegion,"AUTO REGION BY FILENAME"},{Export,"EXPORT I/O"},{Japan,"JAPAN I/O"}},{{MapperAuto,"AUTO MAPPER"},{Mapper0,"SEGA"},{Mapper1,"CODEMASTERS"},{Mapper2,"KOREAN"},{Mapper3,"93C46 EEPROM"},{Mapper5,"KOREAN DUAL 16K"}},{{Slot1,"STATE SLOT 1"},{Slot2,"STATE SLOT 2"},{Slot3,"STATE SLOT 3"},{Slot4,"STATE SLOT 4"},{Slot5,"STATE SLOT 5"}}};for(int i=0;i<3;++i){int x=15+i*(cw+15);for(size_t j=0;j<cols[i].size();++j){auto a=cols[i][j];toggleButton({x,115+int(j)*35,cw,31},a.second,a.first,checked(a.first));}}bottom({{Back,"RETURN"}});}
+    void drawCheats(){heading("GAME GEAR CHEATS","GAME GENIE ROM PATCHES AND PRO ACTION REPLAY RAM WRITES");fieldBox(0,{28,135,w-56,38},"CODE");button({28,184,(w-66)/2,32},"ADD GAME GENIE",CheatAddGG);button({38+(w-66)/2,184,(w-66)/2,32},"ADD PRO ACTION REPLAY",CheatAddPAR);int visible=std::max(1,(h-Status-320)/28);int offset=std::clamp(scroll,0,std::max(0,int(codes.size())-visible));for(int i=0;i<visible&&i+offset<int(codes.size());++i){int n=i+offset;auto& x=codes[n];toggleButton({28,230+i*28,w-56,26},std::string(n==selectedCheat?"> ":"  ")+(x.code.ram?"PAR  ":"GG   ")+x.text,5000+n,x.enabled);}bottom({{CheatUpdate,"UPDATE"},{CheatToggle,"TOGGLE"},{CheatRemove,"REMOVE"},{EnableCheats,cheatsEnabled?"DISABLE ALL":"ENABLE ALL"},{Genie,"ENCODER"},{Back,"RETURN"}});}
+    void drawGenie(){heading("GAME GENIE ENCODER / DECODER","GAME GEAR 6 OR 9 HEX DIGIT CODE. COMPARE BYTE OPTIONAL.");const char* n[]={"GAME GENIE CODE","CPU ADDRESS (0000-BFFF)","REPLACEMENT BYTE (00-FF)","COMPARE BYTE (OPTIONAL)"};for(int i=0;i<4;++i)fieldBox(i,{60,150+i*83,w-120,40},n[i]);bottom({{GGDecode,"DECODE"},{GGEncode,"ENCODE"},{GGClear,"CLEAR"},{GGUse,"USE IN CHEATS"},{Back,"RETURN"}});}
+    void drawAbout(){heading("ABOUT CIPHERGAMEGEAR","");int pw=std::min(820,w-40),ph=std::min(360,h-Bar-Status-60);SDL_Rect p={(w-pw)/2,(h-ph)/2,pw,ph};box(p,12,22,34);int size=std::min(ph-32,pw/2-20);if(logo){int a=gg_logo::width,b=gg_logo::height;double f=std::min(double(size)/a,double(size)/b);SDL_Rect im={p.x+18,p.y+(ph-int(b*f))/2,int(a*f),int(b*f)};s.RenderCopy(ren,logo,nullptr,&im);}int x=p.x+size+36;txt(x,p.y+55,"CIPHERGAMEGEAR",2,220,188,255);txt(x,p.y+115,"HODGKINSSTUDIOS",2);txt(x,p.y+164,"SEGA GAME GEAR",2,190,213,229);txt(x,p.y+202,"VERSION 0.3",2,255,204,120);txt(x,p.y+242,"UBUNTU / LINUX",2,174,194,214);bottom({{Back,"RETURN"}});}
+    void render(){s.GetWindowSize(win,&w,&h);int rw,rh;s.GetRendererOutputSize(ren,&rw,&rh);if(rw!=w||rh!=h){/* window uses non-HiDPI logical dimensions by design */}hits.clear();s.SetRenderDrawColor(ren,10,14,22,255);s.RenderClear(ren);if(loaded()){uint32_t a,b;auto p=framebuffer(&a,&b);if(texHeight!=int(b)){if(tex)s.DestroyTexture(tex);tex=s.CreateTexture(ren,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,a,b);texHeight=b;}if(tex){s.UpdateTexture(tex,nullptr,p,a*4);int top=displayMode?0:Bar,hh=displayMode?h:h-Bar-Status;double sc=std::min(double(w)/a,double(hh)/b);if(sc>=1)sc=std::floor(sc);gameRect=displayMode==2?SDL_Rect{0,top,w,hh}:SDL_Rect{(w-int(a*sc))/2,top+(hh-int(b*sc))/2,int(a*sc),int(b*sc)};s.RenderCopy(ren,tex,nullptr,&gameRect);}}else{txt(std::max(20,(w-textWidth("CIPHERGAMEGEAR FOR UBUNTU",3))/2),h/2-45,"CIPHERGAMEGEAR FOR UBUNTU",3,100,190,255);txt(std::max(20,(w-textWidth("USE FILE > LOAD ROM",3))/2),h/2+25,"USE FILE > LOAD ROM",3);}
+        if(panel==Controller)drawInput();else if(panel==Settings)drawSettings();else if(panel==CheatPanel)drawCheats();else if(panel==GeniePanel)drawGenie();else if(panel==Info)drawAbout();
+        if(!displayMode||panel!=Game){box({0,h-Status,w,Status},7,13,21);std::string st=display+"  SLOT "+std::to_string(slot)+"  "+"GG"+"  "+std::to_string(lastSpeed)+"%"+(muted?"  MUTED":"")+(paused?"  PAUSED":"")+(wasRewind?"  REWIND":"")+(cheatsEnabled?"  CHEATS":"")+(tas?"  TAS "+std::to_string(movieCursor):"");txt(10,h-Status+9,st,2,225,235,245,w-20);}
+        if(avi.isOpen()&&(recordTimer||recordToast)){txt(15,Bar+10,recordTimer?"REC "+std::to_string((s.GetTicks()-recordStarted)/1000)+" SEC":"REC",2,255,110,100);}
+        if(noticeUntil&&Sint32(noticeUntil-s.GetTicks())>0){int tw=std::min(w-16,textWidth(notice,2)+30);SDL_Rect r={(w-tw)/2,panel==Game?h-(displayMode?58:Status+58):Bar+65,tw,42};s.SetRenderDrawColor(ren,4,8,14,240);s.RenderFillRect(ren,&r);s.SetRenderDrawColor(ren,255,205,70,255);s.RenderDrawRect(ren,&r);txt(r.x+15,r.y+13,notice,2,255,235,150,r.w-30);}
+        menuHitStart=hits.size();if(!displayMode||panel!=Game||showMenus||menu>=0){box({0,0,w,Bar},15,25,38);int x=8;for(size_t i=0;i<menus.size();++i){int ww=textWidth(menus[i].title,2)+28;SDL_Rect r={x,3,ww,Bar-6};if(menu==int(i)||pointInRect(mx,my,r)){s.SetRenderDrawColor(ren,34,76,112,255);s.RenderFillRect(ren,&r);}txt(x+12,12,menus[i].title,2);hits.push_back({r,6000+int(i)});if(menu==int(i)){/* dropdown drawn last below */}x+=ww;}if(menu>=0){int xx=8;for(int i=0;i<menu;++i)xx+=textWidth(menus[i].title,2)+28;auto& m=menus[menu];int ww=374;for(const auto& item:m.items)ww=std::max(ww,textWidth(item.second,2)+64);ww=std::min(ww,w);xx=std::clamp(xx,0,w-ww);box({xx,Bar,ww,int(m.items.size())*Item},18,30,45);for(size_t j=0;j<m.items.size();++j){SDL_Rect r={xx,Bar+int(j)*Item,ww,Item};if(pointInRect(mx,my,r)){s.SetRenderDrawColor(ren,45,91,132,255);s.RenderFillRect(ren,&r);}int id=m.items[j].first;bool group=id>=GroupSpeed&&id<=GroupAudio;
+                    txt(r.x+10,r.y+9,m.items[j].second,2,232,239,245,ww-60);if(group)txt(r.x+ww-20,r.y+9,">",2);else if(checked(id))txt(r.x+ww-46,r.y+9,"[X]",2);hits.push_back({r,id});
+                    if(group&&submenu==id){auto sub=subItems(id);int sw=245;for(const auto& entry:sub)sw=std::max(sw,textWidth(entry.second,2)+64);int sx=xx+ww;if(sx+sw>w)sx=std::max(0,xx-sw);int sy=std::min(r.y,h-int(sub.size())*Item);box({sx,sy,sw,int(sub.size())*Item},18,30,45);for(size_t k=0;k<sub.size();++k){SDL_Rect sr={sx,sy+int(k)*Item,sw,Item};if(pointInRect(mx,my,sr)){s.SetRenderDrawColor(ren,45,91,132,255);s.RenderFillRect(ren,&sr);}txt(sr.x+10,sr.y+9,sub[k].second,2,232,239,245,sw-60);if(checked(sub[k].first))txt(sr.x+sw-46,sr.y+9,"[X]",2);hits.push_back({sr,sub[k].first});}}
+}}}
+        if(!uiCapture.empty()){captureUi(uiCapture);uiCapture.clear();}s.RenderPresent(ren);dirty=false;
+    }
+    void click(int /*count*/){for(auto it=hits.rbegin();it!=hits.rend();++it)if((menu<0||size_t(std::distance(it,hits.rend())-1)>=menuHitStart)&&pointInRect(mx,my,it->r)){int id=it->action;if(id>=6000){menu=menu==id-6000?-1:id-6000;submenu=-1;clearAudio();}else if(id>=5000){selectedCheat=id-5000;field[0]=codes[selectedCheat].text;}else if(id>=4000){int q=id-4000;captureIndex=q/2;capturePad=q%2;}else if(id>=3000){if(++assigned>=int(pads.size()))assigned=-1;if(!tas)ciphergg_set_input(c(),0);}else if(id>=2000){activeField=id-2000;s.StartTextInput();}else dispatch(id);dirty=true;return;}if(menu>=0){menu=submenu=-1;resetClock();dirty=true;}}
+    void captureBinding(PadBinding b,int instance){if(panel!=Controller||captureIndex<0||!capturePad)return;for(size_t i=0;i<pads.size();++i)if(pads[i].instanceId==instance){assigned=i;working[captureIndex].pad=b;captureIndex=-1;dirty=true;return;}}
+    void events(){SDL_Event e;while(s.PollEvent(&e)){switch(e.type){case SDL_QUIT:running=false;break;case SDL_WINDOWEVENT:if(e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){focused=false;if(!tas)ciphergg_set_input(c(),0);clearAudio();}if(e.window.event==SDL_WINDOWEVENT_FOCUS_GAINED){focused=true;resetClock();}if(e.window.event==SDL_WINDOWEVENT_CLOSE)running=false;dirty=true;break;case SDL_MOUSEMOTION:mx=e.motion.x;my=e.motion.y;showMenus=my<Bar||(menu>=0);dirty=true;break;case SDL_MOUSEBUTTONDOWN:if(e.button.button==SDL_BUTTON_LEFT){mx=e.button.x;my=e.button.y;click(e.button.clicks);}break;case SDL_MOUSEBUTTONUP:break;case SDL_MOUSEWHEEL:scroll=std::max(0,scroll-e.wheel.y*3);dirty=true;break;case SDL_DROPFILE:if(e.drop.file){loadRom(e.drop.file);s.Free(e.drop.file);}break;case SDL_CONTROLLERDEVICEADDED:case SDL_CONTROLLERDEVICEREMOVED:case SDL_JOYDEVICEADDED:case SDL_JOYDEVICEREMOVED:refreshPads();break;case SDL_CONTROLLERBUTTONDOWN:captureBinding({PAD_BIND_GAMEPAD_BUTTON,e.cbutton.button,0},e.cbutton.which);break;case SDL_CONTROLLERAXISMOTION:if(std::abs(e.caxis.value)>20000)captureBinding({PAD_BIND_GAMEPAD_AXIS,e.caxis.axis,e.caxis.value<0?-1:1},e.caxis.which);break;case SDL_JOYBUTTONDOWN:{bool mapped=false;for(auto& p:pads)if(p.instanceId==e.jbutton.which)mapped=p.mapped;if(!mapped)captureBinding({PAD_BIND_JOYSTICK_BUTTON,e.jbutton.button,0},e.jbutton.which);break;}case SDL_JOYAXISMOTION:{bool mapped=false;for(auto& p:pads)if(p.instanceId==e.jaxis.which)mapped=p.mapped;if(!mapped&&std::abs(e.jaxis.value)>20000)captureBinding({PAD_BIND_JOYSTICK_AXIS,e.jaxis.axis,e.jaxis.value<0?-1:1},e.jaxis.which);break;}case SDL_JOYHATMOTION:if(e.jhat.value)captureBinding({PAD_BIND_JOYSTICK_HAT,e.jhat.hat,e.jhat.value},e.jhat.which);break;case SDL_TEXTINPUT:if(activeField>=0&&field[activeField].size()<4096){field[activeField]+=e.text.text;dirty=true;}break;case SDL_KEYDOWN:if(!e.key.repeat||activeField>=0)key(e.key.keysym.scancode,e.key.keysym.mod);break;default:break;}}}
+    void key(int k,int mod){dirty=true;if(k==SDL_SCANCODE_ESCAPE){if(captureIndex>=0){captureIndex=-1;return;}if(activeField>=0){activeField=-1;s.StopTextInput();return;}if(menu>=0){menu=submenu=-1;resetClock();return;}if(panel!=Game){if(panel==Controller)binds=working;setPanel(Game);return;}setFullscreen((displayMode+1)%3);return;}if(captureIndex>=0&&!capturePad){working[captureIndex].key=k;captureIndex=-1;return;}if(activeField>=0){if((mod&KMOD_CTRL)&&k==SDL_SCANCODE_A){field[activeField].clear();return;}if(k==SDL_SCANCODE_BACKSPACE&&!field[activeField].empty())field[activeField].pop_back();if(k==SDL_SCANCODE_RETURN){activeField=-1;s.StopTextInput();}return;}if(panel!=Game)return;if((mod&KMOD_CTRL)&&k==SDL_SCANCODE_O){openBrowser(RomFile);return;}if((mod&KMOD_CTRL)&&k==SDL_SCANCODE_R){dispatch(Reset);if(auto reset=reinterpret_cast<void(*)()>(dlsym(s.library,"SDL_ResetKeyboard")))reset();return;}if(k==SDL_SCANCODE_F11){setFullscreen(displayMode?0:1);return;}}
+    void drain(){pcm.clear();std::array<int16_t,2048> tmp{};for(;;){auto n=ciphergg_read_audio(c(),tmp.data(),tmp.size()/2);if(!n)break;pcm.insert(pcm.end(),tmp.begin(),tmp.begin()+n*2);}}
+    void queuePcm(const std::vector<int16_t>& b,int rate){if(!audio||muted||b.empty())return;auto queued=s.GetQueuedAudioSize(audio);audioMaxQueued=std::max<uint64_t>(audioMaxQueued,queued);if(queued>24000){audioDiscarded+=b.size()*2;return;}if(rate==100){s.QueueAudio(audio,b.data(),b.size()*2);return;}std::vector<int16_t> out;double step=rate/100.0;size_t n=b.size()/2;for(;audioPhase<n;audioPhase+=step){size_t i=size_t(audioPhase);double f=audioPhase-i;for(int ch=0;ch<2;++ch)out.push_back(int16_t(b[2*i+ch]*(1-f)+b[2*std::min(i+1,n-1)+ch]*f));}audioPhase-=n;if(!out.empty())s.QueueAudio(audio,out.data(),out.size()*2);}
+    void frame(){if(!loaded()||!focused||panel!=Game||menu>=0){resetClock();return;}int special[6]={Save,Load,NextSlot,Shot,Record,StopRec};for(int i=0;i<6;++i){bool v=down(7+i);if(v&&!prevSpecial[i])dispatch(special[i]);prevSpecial[i]=v;}if(paused){resetClock();return;}bool rw=!avi.isOpen()&&down(13);int rate=avi.isOpen()||tas?100:down(14)?150:speed;if(rate!=lastSpeed||rw!=wasRewind){clearAudio();fraction=0;lastSpeed=rate;wasRewind=rw;}if(rw){size_t cursor=0;if(history.pop(c(),cursor,pcm)){if(tas==1){movie.frames.resize(std::min(cursor,movie.frames.size()));movieCursor=movie.frames.size();}else if(tas==2)movieCursor=cursor;queuePcm(pcm,100);dirty=true;}return;}uint16_t mask=inputs();if(tas==2){if(movieCursor>=movie.frames.size()){stopMovie();paused=true;toast("TAS PLAYBACK COMPLETE");return;}mask=movie.frames[movieCursor++];}setInputs(mask);if(cheatsEnabled)for(auto& x:codes)if(x.enabled&&x.code.ram)ciphergg_write_memory(c(),x.code.address,x.code.value);if(!ciphergg_run_frame(c())){paused=true;toast("CPU EXECUTION STOPPED");return;}++frames;if(tas==1){movie.frames.push_back(mask);movieCursor=movie.frames.size();if(movieCursor>=1000000)stopMovie();}drain();queuePcm(pcm,rate);if(avi.isOpen()){uint32_t a,b;auto pixels=framebuffer(&a,&b);if(int(b)!=recordHeight||!avi.healthy())stopCapture();else{avi.addFrame(pixels);avi.addAudio(pcm.data(),pcm.size());++recordFrames;}}else history.push(c(),pcm,movieCursor);if(frames%600==0&&!tas)saveSram();dirty=true;}
 public:
-    explicit LcdDisplay(wxWindow* parent):wxPanel(parent,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxWANTS_CHARS){
-        SetBackgroundStyle(wxBG_STYLE_PAINT);
-        Bind(wxEVT_PAINT,&LcdDisplay::onPaint,this);
-    }
-    void submit(const std::uint32_t* data){
-        if(!data)return;
-        std::memcpy(pixels_.data(),data,pixels_.size()*sizeof(std::uint32_t));ready_=true;Refresh(false);
-    }
-    void clear(){ready_=false;Refresh(false);}
-private:
-    void onPaint(wxPaintEvent&){
-        wxAutoBufferedPaintDC dc(this);dc.SetBackground(*wxBLACK_BRUSH);dc.Clear();
-        if(!ready_)return;
-        wxImage image(CIPHERGG_WIDTH,CIPHERGG_HEIGHT);
-        unsigned char* rgb=image.GetData();
-        for(std::size_t i=0;i<pixels_.size();i++){
-            auto p=pixels_[i];rgb[i*3]=(p>>16)&255;rgb[i*3+1]=(p>>8)&255;rgb[i*3+2]=p&255;
-        }
-        auto bounds=GetClientSize();
-        int scale=std::max(1,std::min(bounds.x/int(CIPHERGG_WIDTH),bounds.y/int(CIPHERGG_HEIGHT)));
-        int width=int(CIPHERGG_WIDTH)*scale,height=int(CIPHERGG_HEIGHT)*scale;
-        if(width>bounds.x||height>bounds.y){
-            double f=std::min(double(bounds.x)/CIPHERGG_WIDTH,double(bounds.y)/CIPHERGG_HEIGHT);
-            width=std::max(1,int(CIPHERGG_WIDTH*f));height=std::max(1,int(CIPHERGG_HEIGHT*f));
-        }
-        if(bounds.x<=0||bounds.y<=0)return;
-        dc.DrawBitmap(wxBitmap(image.Scale(width,height,wxIMAGE_QUALITY_NORMAL)),(bounds.x-width)/2,(bounds.y-height)/2,false);
-    }
-    std::array<std::uint32_t,CIPHERGG_WIDTH*CIPHERGG_HEIGHT> pixels_{};
-    bool ready_=false;
+    ~App(){if(win){stopCapture();stopMovie();saveSram();saveConfig();}for(auto& p:pads){if(p.gamepad)s.GameControllerClose(p.gamepad);else if(p.joystick)s.JoystickClose(p.joystick);}if(audio)s.CloseAudioDevice(audio);if(tex)s.DestroyTexture(tex);if(logo)s.DestroyTexture(logo);if(ren)s.DestroyRenderer(ren);if(win)s.DestroyWindow(win);if(s.library&&s.Quit)s.Quit();}
+    bool init(){if(root.empty()){std::cerr<<"HOME/XDG_DATA_HOME required\n";return false;}if(!core||!s.load()){std::cerr<<"SDL2 runtime not found. Install libsdl2-2.0-0.\n";return false;}if(s.Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_TIMER)!=0){std::cerr<<s.GetError()<<'\n';return false;}s.SetHint("SDL_RENDER_SCALE_QUALITY","0");padReady=s.InitSubSystem(SDL_INIT_JOYSTICK|SDL_INIT_GAMECONTROLLER)==0;if(s.InitSubSystem(SDL_INIT_AUDIO)==0){SDL_AudioSpec a{};a.freq=48000;a.format=SDL_AUDIO_S16SYS;a.channels=2;a.samples=512;audio=s.OpenAudioDevice(nullptr,0,&a,nullptr,0);if(audio)s.PauseAudioDevice(audio,0);}win=s.CreateWindow("CipherGameGear - Ubuntu",SDL_WINDOWPOS_CENTERED_MASK,SDL_WINDOWPOS_CENTERED_MASK,w,h,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);if(!win)return false;s.SetWindowMinimumSize(win,900,650);ren=s.CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED);if(!ren)ren=s.CreateRenderer(win,-1,SDL_RENDERER_SOFTWARE);if(!ren)return false;s.SetRenderDrawBlendMode(ren,SDL_BLENDMODE_BLEND);std::vector<uint32_t> pixels(gg_logo::width*gg_logo::height);uLongf n=pixels.size()*4;if(uncompress(reinterpret_cast<unsigned char*>(pixels.data()),&n,gg_logo::compressed,sizeof gg_logo::compressed)==Z_OK){logo=s.CreateTexture(ren,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,gg_logo::width,gg_logo::height);if(logo)s.UpdateTexture(logo,nullptr,pixels.data(),gg_logo::width*4);if(s.CreateRGBSurfaceFrom&&s.SetWindowIcon&&s.FreeSurface){auto* surf=s.CreateRGBSurfaceFrom(pixels.data(),gg_logo::width,gg_logo::height,32,gg_logo::width*4,0xff0000,0xff00,0xff,0xff000000);if(surf){s.SetWindowIcon(win,surf);s.FreeSurface(surf);}}}loadConfig();refreshPads();buildMenus();auto bios=read(ciphergg::platform::biosFile(),1024);if(!bios.empty()){if(!ciphergg_load_bios_bytes(c(),bios.data(),bios.size()))toast(ciphergg_last_error(c()));else display="GAME GEAR BIOS";}resetClock();return true;}
+    int run(const std::string& path,int maxFrames,bool fast,const std::string& capture,const std::string& view){if(!path.empty()&&!loadRom(path))return 1;limit=maxFrames;unpaced=fast;preview=capture;if(view=="controller")setPanel(Controller);else if(view=="about")setPanel(Info);else if(view=="hardware")setPanel(Settings);else if(view=="genie")setPanel(GeniePanel);if(!preview.empty()&&(view!="game"||!maxFrames)){uiCapture=preview;render();return 0;}if(maxFrames>0&&(!loaded()||panel!=Game)){std::cerr<<"--frames requires loaded media and gameplay view\n";return 2;}auto start=FramePacer::now();while(running){events();auto now=FramePacer::now();if(unpaced||now>=next){frame();now=FramePacer::now();uint64_t den=FramePacer::denominator(pal())*uint64_t(lastSpeed),num=FramePacer::numerator(pal())*100+fraction;auto dt=FramePacer::Ns(num/den);fraction=num%den;next+=dt;if(now>next){++late;if(now-next>dt*2){next=now;++rebases;fraction=0;}}}if(dirty||noticeUntil&&Sint32(noticeUntil-s.GetTicks())<=0){if(noticeUntil&&Sint32(noticeUntil-s.GetTicks())<=0)noticeUntil=0;if(!unpaced||frames%60==0||limit&&frames>=uint64_t(limit))render();}if(limit&&frames>=uint64_t(limit))break;if(limit&&paused&&frames<uint64_t(limit))return 3;if(!unpaced)std::this_thread::sleep_until(std::min(next,FramePacer::now()+std::chrono::milliseconds(3)));}if(!preview.empty()){uiCapture=preview;render();}double sec=std::chrono::duration<double>(FramePacer::now()-start).count();std::cout<<"frames="<<frames<<" seconds="<<sec<<" fps="<<(sec?frames/sec:0)<<" late="<<late<<" rebases="<<rebases<<" audio_discarded="<<audioDiscarded<<" audio_max_queued="<<audioMaxQueued<<"\n";return 0;}
+    void captureUi(const std::string& path){int a,b;s.GetRendererOutputSize(ren,&a,&b);std::vector<uint32_t> pix(size_t(a)*b);if(s.RenderReadPixels(ren,nullptr,SDL_PIXELFORMAT_ARGB8888,pix.data(),a*4)==0)writePng(path,pix.data(),a,b);}
 };
 }
-class MainFrame final: public wxFrame {
-public:
-    MainFrame():wxFrame(nullptr,wxID_ANY,"CipherGameGear",wxDefaultPosition,wxSize(840,650)),timer_(this),core_(ciphergg_create()) {
-        auto* menu=new wxMenuBar();auto* file=new wxMenu();
-        file->Append(ID_ROM,"Load Sega GameGear ROM/ZIP...\tCtrl+O");
-        file->Append(ID_BIOS,"Load GameGear BIOS...");file->AppendSeparator();
-        file->Append(ID_RESET,"Reset\tCtrl+R");file->Append(wxID_EXIT,"Exit\tAlt+F4");
-        auto* config=new wxMenu();config->Append(ID_INPUT,"Input...");
-        auto* mapperMenu=new wxMenu();
-        mapperMenu->AppendRadioItem(ID_MAPPER_AUTO,"Automatic (default)","Identify known cartridge boards by ROM checksum and size");
-        mapperMenu->AppendRadioItem(ID_MAPPER_SEGA,"Sega (manual)","Standard Sega cartridge banking");
-        mapperMenu->AppendRadioItem(ID_MAPPER_CODEMASTERS,"Codemasters","Codemasters cartridge banking");
-        mapperMenu->AppendRadioItem(ID_MAPPER_KOREAN,"Korean","Korean cartridge banking");
-        mapperMenu->AppendRadioItem(ID_MAPPER_KOREAN16K,"Korean dual 16 KiB","Two switchable 16 KiB windows with Sega-compatible bank writes");
-        mapperMenu->AppendRadioItem(ID_MAPPER_EEPROM,"Sega + 93C46 EEPROM","Microwire EEPROM cartridge hardware (e.g. World Series Baseball)");
-        mapperMenu->Check(ID_MAPPER_AUTO,true);
-        config->AppendSubMenu(mapperMenu,"Cartridge Mapper","Choose cartridge hardware when a game fails to boot");
-        menu->Append(file,"File");menu->Append(config,"Config");SetMenuBar(menu);
-        display_=new LcdDisplay(this);SetMinClientSize(wxSize(420,300));display_->SetFocus();
-        Bind(wxEVT_MENU,&MainFrame::onRom,this,ID_ROM);
-        Bind(wxEVT_MENU,&MainFrame::onBios,this,ID_BIOS);
-        Bind(wxEVT_MENU,&MainFrame::onReset,this,ID_RESET);
-        Bind(wxEVT_MENU,&MainFrame::onInput,this,ID_INPUT);
-        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_AUTO);},ID_MAPPER_AUTO);
-        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_SEGA);},ID_MAPPER_SEGA);
-        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_CODEMASTERS);},ID_MAPPER_CODEMASTERS);
-        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_KOREAN);},ID_MAPPER_KOREAN);
-        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_EEPROM93C46);},ID_MAPPER_EEPROM);
-        Bind(wxEVT_MENU,[this](wxCommandEvent&){onMapper(CIPHERGG_MAPPER_KOREAN_16K);},ID_MAPPER_KOREAN16K);
-        Bind(wxEVT_MENU,[this](wxCommandEvent&){Close(true);},wxID_EXIT);
-        Bind(wxEVT_TIMER,&MainFrame::onTick,this);
-        display_->Bind(wxEVT_KEY_DOWN,&MainFrame::onKeyDown,this);
-        display_->Bind(wxEVT_KEY_UP,&MainFrame::onKeyUp,this);
-        Bind(wxEVT_KEY_DOWN,&MainFrame::onKeyDown,this);
-        Bind(wxEVT_KEY_UP,&MainFrame::onKeyUp,this);
-        Bind(wxEVT_ACTIVATE,[this](wxActivateEvent& e){if(!e.GetActive())pressedKeys_.clear();e.Skip();});
-        if(core_){auto path=platform::biosFile();std::vector<std::uint8_t> bytes;
-            if(!path.empty()&&platform::readBios(path,bytes).ok)ciphergg_load_bios_bytes(core_,bytes.data(),bytes.size());
-        }
-        bindings_.load(platform::bindingsFile());
-        if(SDL_InitSubSystem(SDL_INIT_AUDIO)==0){
-            SDL_AudioSpec want{};want.freq=CIPHERGG_SAMPLE_RATE;want.format=AUDIO_S16SYS;want.channels=2;want.samples=1024;
-            audioDevice_=SDL_OpenAudioDevice(nullptr,0,&want,nullptr,0);
-            if(audioDevice_)SDL_PauseAudioDevice(audioDevice_,0);
-        }
-        lastTick_=std::chrono::steady_clock::now();timer_.Start(8);Centre();
-    }
-    ~MainFrame()override{
-        timer_.Stop();if(audioDevice_)SDL_CloseAudioDevice(audioDevice_);
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        flushSave();
-        ciphergg_destroy(core_);
-    }
-private:
-    void onRom(wxCommandEvent&){
-        wxFileDialog dialog(this,"Open Game Gear ROM",wxEmptyString,wxEmptyString,
-            "Game Gear ROM or ZIP (*.gg;*.bin;*.rom;*.sms;*.zip)|*.gg;*.bin;*.rom;*.sms;*.zip|All files (*.*)|*.*",wxFD_OPEN|wxFD_FILE_MUST_EXIST);
-        if(dialog.ShowModal()!=wxID_OK){display_->SetFocus();return;}
-        flushSave();
-        auto path=std::string(dialog.GetPath().utf8_str());
-        if(!ciphergg_load_rom(core_,path.c_str()))wxMessageBox(wxString::FromUTF8(ciphergg_last_error(core_)),"Cannot load ROM",wxOK|wxICON_ERROR,this);
-        else{
-            currentSaveFile_=platform::saveFileForRom(std::filesystem::u8path(path));
-            std::vector<std::uint8_t> sram;
-            if(platform::readSramFile(currentSaveFile_,sram).ok)
-                ciphergg_sram_import(core_,sram.data(),sram.size());
-            loadEepromSave();
-            display_->clear();if(audioDevice_)SDL_ClearQueuedAudio(audioDevice_);accumulator_=0;
-        }
-        display_->SetFocus();
-    }
-    void onBios(wxCommandEvent&){
-        wxFileDialog dialog(this,"Select Game Gear BIOS",wxEmptyString,wxEmptyString,
-            "BIOS files (*.bin;*.rom;*.gg)|*.bin;*.rom;*.gg|All files (*.*)|*.*",wxFD_OPEN|wxFD_FILE_MUST_EXIST);
-        if(dialog.ShowModal()!=wxID_OK){display_->SetFocus();return;}
-        auto path=std::filesystem::u8path(std::string(dialog.GetPath().utf8_str()));
-        auto r=platform::importBios(path);
-        if(!r.ok)wxMessageBox(wxString::FromUTF8(r.message),"Cannot import BIOS",wxOK|wxICON_ERROR,this);
-        else{std::vector<std::uint8_t> bytes;r=platform::readBios(platform::biosFile(),bytes);
-            if(r.ok&&!ciphergg_load_bios_bytes(core_,bytes.data(),bytes.size()))
-                wxMessageBox(wxString::FromUTF8(ciphergg_last_error(core_)),"Cannot activate BIOS",wxOK|wxICON_ERROR,this);
-            else if(!r.ok)wxMessageBox(wxString::FromUTF8(r.message),"Cannot read copied BIOS",wxOK|wxICON_ERROR,this);
-            else wxMessageBox("BIOS copied to:\n"+wxString::FromUTF8(platform::biosFile().string().c_str()),"BIOS imported",wxOK|wxICON_INFORMATION,this);
-        }
-        display_->SetFocus();
-    }
-    void onMapper(std::uint32_t mapper){
-        if(!core_)return;
-        flushSave();
-        if(!ciphergg_set_mapper(core_,mapper)){
-            wxMessageBox("Unable to switch cartridge mapper.","Mapper error",wxOK|wxICON_ERROR,this);
-            return;
-        }
-        loadEepromSave();
-        // Mapper selection resets hardware; do not leave stale pixels/audio.
-        pressedKeys_.clear();display_->clear();
-        if(audioDevice_)SDL_ClearQueuedAudio(audioDevice_);
-        accumulator_=0.0;lastTick_=std::chrono::steady_clock::now();display_->SetFocus();
-    }
-    void onReset(wxCommandEvent&){flushSave();ciphergg_reset(core_);pressedKeys_.clear();display_->clear();if(audioDevice_)SDL_ClearQueuedAudio(audioDevice_);display_->SetFocus();}
-    void onInput(wxCommandEvent&){
-        ciphergg_set_paused(core_,1);dialogOpen_=true;pressedKeys_.clear();
-        {InputDialog dialog(this,bindings_,gamepad_);dialog.ShowModal();}
-        dialogOpen_=false;ciphergg_set_paused(core_,0);lastTick_=std::chrono::steady_clock::now();display_->SetFocus();
-    }
-    void onKeyDown(wxKeyEvent& e){pressedKeys_.insert(e.GetKeyCode());e.Skip();}
-    void onKeyUp(wxKeyEvent& e){pressedKeys_.erase(e.GetKeyCode());e.Skip();}
-    void onTick(wxTimerEvent&){
-        if(dialogOpen_)return;
-        if(std::chrono::steady_clock::now()-lastSave_ > std::chrono::seconds(5)) {
-            flushSave();lastSave_=std::chrono::steady_clock::now();
-        }
-        gamepad_.poll();
-        auto held=[this](platform::Action a){const auto& b=bindings_.at(a);
-            return pressedKeys_.count(b.keyboard)>0 || (gamepad_.available() && gamepad_.pressed(b.gamepad));
-        };
-        unsigned buttons=(held(platform::Action::Up)?CIPHERGG_BUTTON_UP:0)
-            |(held(platform::Action::Down)?CIPHERGG_BUTTON_DOWN:0)
-            |(held(platform::Action::Left)?CIPHERGG_BUTTON_LEFT:0)
-            |(held(platform::Action::Right)?CIPHERGG_BUTTON_RIGHT:0)
-            |(held(platform::Action::Button1)?CIPHERGG_BUTTON_1:0)
-            |(held(platform::Action::Button2)?CIPHERGG_BUTTON_2:0)
-            |(held(platform::Action::Start)?CIPHERGG_BUTTON_START:0);
-        ciphergg_set_input(core_,buttons);
-        auto now=std::chrono::steady_clock::now();
-        auto delta=std::chrono::duration<double>(now-lastTick_).count();lastTick_=now;
-        accumulator_=std::min(0.10,accumulator_+delta);
-        constexpr double frameSeconds=1.0/59.922743;
-        unsigned processed=0;
-        while(accumulator_>=frameSeconds&&processed++<3){
-            accumulator_-=frameSeconds;
-            if(ciphergg_run_frame(core_)){
-                display_->submit(ciphergg_framebuffer(core_));
-                std::array<std::int16_t,2048> samples{};
-                auto n=ciphergg_read_audio(core_,samples.data(),samples.size()/2);
-                if(audioDevice_&&n&&SDL_GetQueuedAudioSize(audioDevice_)<48000)
-                    SDL_QueueAudio(audioDevice_,samples.data(),static_cast<Uint32>(n*4));
-            }
-        }
-    }
-    std::filesystem::path eepromPath()const {
-        auto path=currentSaveFile_;
-        if(!path.empty())path.replace_extension(".eeprom");
-        return path;
-    }
-    void loadEepromSave(){
-        if(!core_ || !ciphergg_eeprom_size(core_) || currentSaveFile_.empty())return;
-        std::vector<std::uint8_t> bytes;
-        if(platform::readEepromFile(eepromPath(),bytes).ok)
-            ciphergg_eeprom_import(core_,bytes.data(),bytes.size());
-    }
-    void flushSave(){
-        if(!core_ || currentSaveFile_.empty())return;
-        if(ciphergg_sram_dirty(core_)){
-            std::array<std::uint8_t,32768> bytes{};
-            if(ciphergg_sram_export(core_,bytes.data(),bytes.size())==bytes.size() &&
-                platform::writeSramFile(currentSaveFile_,bytes.data(),bytes.size()).ok)
-                ciphergg_sram_mark_clean(core_);
-        }
-        if(ciphergg_eeprom_dirty(core_)){
-            std::array<std::uint8_t,128> bytes{};
-            if(ciphergg_eeprom_export(core_,bytes.data(),bytes.size())==bytes.size() &&
-                platform::writeEepromFile(eepromPath(),bytes.data(),bytes.size()).ok)
-                ciphergg_eeprom_mark_clean(core_);
-        }
-    }
-    std::filesystem::path currentSaveFile_;
-    std::chrono::steady_clock::time_point lastSave_=std::chrono::steady_clock::now();
-    platform::Bindings bindings_;
-    Gamepad gamepad_;
-    wxTimer timer_;
-    ciphergg_handle* core_=nullptr;
-    LcdDisplay* display_=nullptr;
-    SDL_AudioDeviceID audioDevice_=0;
-    std::set<int> pressedKeys_;
-    bool dialogOpen_=false;
-    std::chrono::steady_clock::time_point lastTick_{};
-    double accumulator_=0;
-};
-}
-class CipherGameGearApp final:public wxApp{
-public:
-    bool OnInit()override{if(!wxApp::OnInit())return false;auto* frame=new ciphergg::frontend::MainFrame();frame->Show();return true;}
-};
-wxIMPLEMENT_APP(CipherGameGearApp);
+int main(int argc,char** argv){if(argc>1&&std::string(argv[1])=="--native-chooser-helper"){try{_exit(runNativeChooserHelper(argc,argv));}catch(...){_exit(1);}}try{std::string path,preview,view="game";int frames=0;bool fast=false;for(int i=1;i<argc;++i){std::string a=argv[i];if(a=="--frames"&&i+1<argc)frames=std::stoi(argv[++i]);else if(a=="--unpaced")fast=true;else if(a=="--preview"&&i+1<argc)preview=argv[++i];else if(a=="--view"&&i+1<argc)view=argv[++i];else if(a=="--help"){std::cout<<"CipherGameGear [ROM] [--frames N] [--unpaced] [--preview PNG --view game|controller|hardware|about|genie]\n";return 0;}else if(!a.empty()&&a[0]!='-')path=a;else return 2;}App app;if(!app.init())return 1;return app.run(path,frames,fast,preview,view);}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

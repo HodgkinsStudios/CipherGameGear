@@ -56,6 +56,8 @@ public:
     }
     std::uint16_t word(unsigned addr)const{return words_[addr&63];}
 private:
+    friend struct StateCodec;
+    friend class System;
     enum class Phase : std::uint8_t {Command,Input,Output,Done};
     void decode(){
         justDecoded_=true;

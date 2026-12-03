@@ -22,6 +22,7 @@ void AudioPsg::updateMix(){
     static constexpr int amp[16]={8192,6510,5172,4108,3263,2592,2059,1635,1299,1032,820,651,517,411,326,0};
     leftMix_=rightMix_=0;
     for(unsigned c=0;c<4;c++){
+        if(!(mask_&(1u<<c)))continue;
         const bool on=c==3?((lfsr_&1)!=0):polar_[c];
         const int sample=(on?amp[volume_[c]]:-amp[volume_[c]])/4;
         if(stereo_&(1u<<(c+4)))leftMix_+=sample;

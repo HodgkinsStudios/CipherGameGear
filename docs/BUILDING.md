@@ -2,11 +2,11 @@
 
 ## Dependencies
 
-Install the standard C/C++17 toolchain, zlib development headers, wxWidgets/GTK3 development package and SDL2 development headers:
+Install the standard C/C++17 toolchain, zlib development headers, SDL2 and GTK3 runtime packages:
 
 ```bash
 sudo apt update
-sudo apt install build-essential zlib1g-dev libwxgtk3.2-dev libsdl2-dev
+sudo apt install build-essential zlib1g-dev libsdl2-2.0-0 libgtk-3-0
 # Optional graphical IDE:
 sudo apt install codeblocks
 ```
@@ -18,14 +18,14 @@ sudo apt install codeblocks
 | `./build.sh` | Emulator core + frontend **and** all native core/ABI regression test executables | **Yes** (entire `make check-core` suite) |
 | `./build_emulator.sh` | Only `libCipherGameGearCore.so` and `CipherGameGear` desktop executable | **No** |
 
-Both scripts use `make` and retain the original wxWidgets/SDL2 frontend. `build.sh` tests the core first, then builds the desktop app. Both require the GUI dependencies to finish the full desktop target. Build outputs are generated inside `build/` (not distributed in the clean-source ZIP). Run:
+Both scripts use `make` and compile the new CipherSMS-derived SDL2 frontend. `build.sh` tests the core first, then builds the desktop app. SDL2 and GTK3 are runtime-loaded, so GUI development headers are not required to compile. GTK3 is needed for native file/folder dialogs; SDL2 is required at launch. Ubuntu 24.04 may use the package name `libgtk-3-0t64`. Build outputs are generated inside `build/` (not distributed in the clean-source ZIP). Run:
 
 ```bash
 ./build_emulator.sh
 ./build/CipherGameGear
 ```
 
-For headless SDK/core development without wxWidgets/SDL2:
+For headless SDK/core development without SDL2/GTK3:
 
 ```bash
 make -j4 core
@@ -33,6 +33,6 @@ make -j4 check-core
 make check-cp19-sanitized  # optional ASan/UBSan focused test
 ```
 
-Run `make clean` to remove generated binaries and dependency files. Code::Blocks projects `CipherGameGear_Frontend.cbp` and `CipherGameGear_Core.cbp` use the same authoritative Makefile targets. Native GUI compilation is **not verified** in the v0.2 validation environment because `wx-config` and `sdl2-config` are absent; see `VALIDATION.md`.
+Run `make clean` to remove generated binaries and dependency files. Code::Blocks projects `CipherGameGear_Frontend.cbp` and `CipherGameGear_Core.cbp` use the same authoritative Makefile targets. v0.3 native GUI compilation and virtual-display acceptance are recorded in `VALIDATION.md`.
 
 Build scripts can use a custom `JOBS` environment variable, e.g. `JOBS=2 ./build.sh`.

@@ -29,7 +29,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Ubuntu version, compiler, wxWidgets/SDL2 version, source commit, and build command.
+      description: Ubuntu version, compiler, SDL2/GTK3 runtime version, source commit, and build command.
     validations:
       required: true
   - type: textarea

@@ -28,3 +28,12 @@ int main(void) {
 **Link:** `ciphergg_link_connect(left,right)`, `ciphergg_link_disconnect(handle)`, `ciphergg_link_connected(handle)` and `ciphergg_run_linked_frame_pair(left,right)` are additive ABI v1 functions. Use the paired-frame scheduler for two linked cores, not unrelated single-instance frame calls. Link cable timing is experimental.
 
 Read the header for each function's exact contract; `test_abi.c` and `test_dlopen.c` form the executable interoperability smoke checks. The Linux `.so` uses a version-script export map and a stable C ABI version **1**. Breaking public changes require an ABI bump.
+
+## v0.3 additive host interfaces (ABI v1)
+
+- `ciphergg_state_size`, `ciphergg_save_state`, `ciphergg_load_state`: opaque `GGS1` little-endian snapshots with checksum and cartridge CRC/size, BIOS CRC/size, effective/selected mapper identity. No host pointers, filesystem paths, or ROM/BIOS contents are serialized. The CPU/VDP/PSG/serial/EEPROM and audio FIFO are restored. Empty/linked handles and corrupt/mismatched states are rejected. Loading restores battery backing and marks it dirty. Use only with single disconnected handles. The frontend manages slot names and compressed rewind.
+- `ciphergg_set_rom_patches`: at most 256 CPU-address ROM patches with optional compare (`-1` unconditional). Only mapped cartridge ROM reads are patched, not BIOS, RAM or EEPROM; original ROM bytes are unchanged. Patch configuration is host-owned and not in state blobs; new ROM loads clear patches.
+- `ciphergg_write_memory`: direct internal work RAM write for PAR codes in `$C000–$FFF7`, without mapper-register side effects.
+- `ciphergg_get_audio_mask`, `ciphergg_set_audio_mask`: four low bits select PSG tone 1/2/3 and noise; default `15`. Masking affects mix, not oscillator clocks or software stereo routing.
+
+The state format is versioned independently of the C ABI. CipherSMS state/TAS files cannot be loaded by CipherGameGear.

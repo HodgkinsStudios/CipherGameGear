@@ -7,5 +7,5 @@
 <Unit filename="Makefile"/><Unit filename="include/ciphergg/api.h"/>
 <Unit filename="src/api/api.cpp"/><Unit filename="src/core/cartridge.cpp"/><Unit filename="src/core/rom_archive.cpp"/><Unit filename="include/ciphergg/core/rom_archive.hpp"/><Unit filename="src/core/bus.cpp"/><Unit filename="include/ciphergg/core/eeprom_93c46.hpp"/>
 <Unit filename="src/core/cpu_z80.cpp"/><Unit filename="src/core/system.cpp"/><Unit filename="src/core/video_vdp.cpp"/>
-<Unit filename="src/core/audio_psg.cpp"/><Extensions><code_completion/></Extensions>
+<Unit filename="src/core/audio_psg.cpp"/><Unit filename="src/core/state.cpp"/><Extensions><code_completion/></Extensions>
 </Project></CodeBlocks_project_file>

@@ -1,4 +1,4 @@
-# System completeness and accuracy — v0.2
+# System completeness and accuracy — historical v0.2
 
 This is a subsystem assessment, not a numerical hardware-accuracy rating. The source and ABI retain the verified development core. Hardware references are listed separately; no physical-console timing certification is claimed.
 

@@ -1,7 +1,7 @@
 # Architecture
 
 ```text
-wxWidgets UI / SDL2 input + audio              Headless/test clients
+Custom SDL2 UI / input + audio              Headless/test clients
          |                                             |
          +--------- include/ciphergg/api.h ------------+
                                 |
@@ -19,7 +19,7 @@ wxWidgets UI / SDL2 input + audio              Headless/test clients
               and optional BIOS
 ```
 
-`make core` compiles only `src/core/*.cpp` and `src/api/*.cpp` into the shared library. It has no wxWidgets or SDL2 dependency and exports the `ciphergg_*` ABI symbols through `src/api/exports.map`. `make frontend` compiles `src/frontend/*.cpp`, `src/platform/*.cpp` and links them to the core `.so`; the application is `build/CipherGameGear`.
+`make core` compiles only `src/core/*.cpp` and `src/api/*.cpp` into the shared library. It has no SDL2 or GTK3 dependency and exports the `ciphergg_*` ABI symbols through `src/api/exports.map`. `make frontend` compiles `src/frontend/*.cpp`, `src/platform/*.cpp` and links them to the core `.so`; the application is `build/CipherGameGear`.
 
 - **Core isolation:** Instances are independently owned through opaque `ciphergg_handle` objects. The core has no GUI or file persistence beyond explicit ROM/BIOS file-loading APIs. SRAM and EEPROM bytes are exported by the C ABI and written to disk by the frontend's platform layer.
 - **CPU system model:** `CpuZ80::step` executes one instruction; its elapsed-cycle callback advances the VDP, PSG and I/O/link devices during memory and I/O phases and at retirement. Several internal delays are modeled, but it is not a pin-level timing implementation.
@@ -30,3 +30,7 @@ wxWidgets UI / SDL2 input + audio              Headless/test clients
 Any ABI-breaking change requires an explicit `CIPHERGG_ABI_VERSION` increase, a new exported-symbol contract and integration test updates. Independent handles cannot be called concurrently from multiple threads without external synchronization. Mac/Windows shared libraries are future adaptation goals, not shipped targets.
 
 For accuracy constraints see [SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md](SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md).
+
+## v0.3 host/core boundary
+
+The custom desktop draws panels, menus and overlays, owns controller bindings, window scaling, timing, queued stereo audio, filesystem policy, snapshots/rewind history, PNG/AVI recording, TAS movie files and cheat lists. GTK3 is loaded only by a short-lived chooser helper. The core supplies opaque versioned state blobs (including CPU, bus, VDP, PSG, serial I/O and battery RAM), validated ROM-patch/RAM-write hooks and PSG output masking. No GUI or capture policy enters the emulation core. Linked instances cannot be independently snapshotted. Existing ABI v1 functions and normal unpatched/unmasked emulation remain supported.

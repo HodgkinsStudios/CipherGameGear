@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3 — frontend update (local candidate)
+
+- Replaced wxWidgets with the CipherSMS-style custom SDL2 interface and runtime GTK3 chooser. Retained Game Gear logo, 160×144 output, optional BIOS and existing battery-save paths.
+- Added fullscreen modes, paused controller editor, joystick support, speed controls, save-state slots, bounded rewind, screenshot/AVI capture, TAS input movies, cheat manager and per-channel PSG controls.
+- Added ABI-v1 state, cheat and audio-mask interfaces only where hardware access was necessary. Existing emulation and link interface retained.
+- Updated Linux build scripts, Code::Blocks projects, local CI configuration, API docs and release documentation.
+
 ## v0.2 — source candidate
 
 - Added automatic board detection, Korean dual-16K mapping and SMS-format cartridge hardware mode.

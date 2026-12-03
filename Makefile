@@ -7,10 +7,7 @@ CORE_SRC := $(wildcard src/core/*.cpp) $(wildcard src/api/*.cpp)
 CORE_OBJS := $(patsubst %.cpp,$(BUILD)/%.o,$(CORE_SRC))
 FRONT_SRC := $(wildcard src/frontend/*.cpp) $(wildcard src/platform/*.cpp)
 FRONT_OBJS := $(patsubst %.cpp,$(BUILD)/%.o,$(FRONT_SRC))
-WX_FLAGS := $(shell wx-config --cxxflags 2>/dev/null)
-WX_LIBS := $(shell wx-config --libs core,base 2>/dev/null)
-SDL_FLAGS := $(shell sdl2-config --cflags 2>/dev/null)
-SDL_LIBS := $(shell sdl2-config --libs 2>/dev/null)
+UI_LIBS := -ldl -lz
 ZIP_LIBS := -lz
 
 .PHONY: all core frontend clean test check-core check-sanitized help
@@ -31,15 +28,14 @@ $(BUILD)/src/api/%.o: src/api/%.cpp
 
 $(BUILD)/src/frontend/%.o: src/frontend/%.cpp
 	@mkdir -p $(dir $@)
-	@if ! command -v wx-config >/dev/null || ! command -v sdl2-config >/dev/null; then echo 'Install libwxgtk3.2-dev and libsdl2-dev to build frontend.'; exit 1; fi
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(WX_FLAGS) $(SDL_FLAGS) -c $< -o $@
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD)/src/platform/%.o: src/platform/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD)/CipherGameGear: $(BUILD)/libCipherGameGearCore.so $(FRONT_OBJS)
-	$(CXX) $(CXXFLAGS) $(FRONT_OBJS) -o $@ -L$(BUILD) -lCipherGameGearCore $(WX_LIBS) $(SDL_LIBS) -Wl,-rpath,'$$ORIGIN'
+	$(CXX) $(CXXFLAGS) $(FRONT_OBJS) -o $@ -L$(BUILD) -lCipherGameGearCore $(UI_LIBS) -Wl,-rpath,'$$ORIGIN'
 
 $(BUILD)/test_core: tests/test_core.cpp $(CORE_SRC)
 	@mkdir -p $(BUILD)
@@ -104,7 +100,7 @@ clean:
 	rm -rf $(BUILD)
 help:
 	@echo 'make core             Build portable shared library (requires zlib development files)'
-	@echo 'make frontend         Build wxWidgets/SDL2 frontend using .so'
+	@echo 'make frontend         Build custom SDL2 frontend using .so'
 	@echo 'make check-core       Run unit tests including ZIP ROM support, C ABI integration and dlopen test'
 	@echo 'make check-zip-sanitized  Run focused ZIP loader ASan/UBSan test'
 	@echo 'make clean'
@@ -370,3 +366,10 @@ $(BUILD)/test_external_bios_validation: tests/test_external_bios_validation.cpp 
 check-external-bios: $(BUILD)/test_external_bios_validation
 	@test -n "$(BIOS)" || (echo 'Provide BIOS=/absolute/path/to/bios.gg'; exit 2)
 	$(BUILD)/test_external_bios_validation "$(BIOS)"
+
+.PHONY: check-v03
+check-core: check-v03
+check-v03: $(BUILD)/test_v03_frontend
+	$(BUILD)/test_v03_frontend
+$(BUILD)/test_v03_frontend: tests/test_v03_frontend.cpp $(BUILD)/libCipherGameGearCore.so $(wildcard src/frontend/*.hpp) src/frontend/sdl2_minimal.h
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< -o $@ -L$(BUILD) -lCipherGameGearCore -Wl,-rpath,'$$ORIGIN' $(UI_LIBS)

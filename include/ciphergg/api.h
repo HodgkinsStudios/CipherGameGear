@@ -115,6 +115,15 @@ CIPHERGG_API int ciphergg_link_connect(ciphergg_handle* left, ciphergg_handle* r
 CIPHERGG_API void ciphergg_link_disconnect(ciphergg_handle* handle);
 CIPHERGG_API int ciphergg_link_connected(const ciphergg_handle* handle);
 CIPHERGG_API int ciphergg_run_linked_frame_pair(ciphergg_handle* left, ciphergg_handle* right);
+/* Additive ABI-v1 frontend hooks. State format GGS1, rejects mismatched ROM/BIOS/mapper and linked handles. */
+CIPHERGG_API size_t ciphergg_state_size(ciphergg_handle*);
+CIPHERGG_API size_t ciphergg_save_state(ciphergg_handle*,uint8_t*,size_t);
+CIPHERGG_API int ciphergg_load_state(ciphergg_handle*,const uint8_t*,size_t);
+typedef struct ciphergg_rom_patch {uint16_t address;uint8_t value;int16_t compare;} ciphergg_rom_patch;
+CIPHERGG_API int ciphergg_set_rom_patches(ciphergg_handle*,const ciphergg_rom_patch*,size_t);
+CIPHERGG_API void ciphergg_write_memory(ciphergg_handle*,uint16_t,uint8_t);
+CIPHERGG_API unsigned ciphergg_get_audio_mask(ciphergg_handle*);
+CIPHERGG_API void ciphergg_set_audio_mask(ciphergg_handle*,unsigned);
 #ifdef __cplusplus
 }
 #endif
