@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.1 — Desktop and storage update (pre-release candidate)
+
+- CipherNES-inspired six-menu desktop and optional Cairo typography.
+- Persistent appearance, status bar, speed and TAS reset preference.
+- Non-destructive migration to CipherGG data directory.
+- No core or ABI changes.
+- Reuse native test build objects, add full-suite ASan/UBSan target and expanded desktop/migration checks.
+- Prepare Linux x86-64 packaging and manual pre-release workflow (build-only by default).
+
 ## v0.3 — frontend update (local candidate)
 
 - Replaced wxWidgets with the CipherSMS-style custom SDL2 interface and runtime GTK3 chooser. Retained Game Gear logo, 160×144 output, optional BIOS and existing battery-save paths.

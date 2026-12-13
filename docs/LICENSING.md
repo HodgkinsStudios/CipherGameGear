@@ -11,3 +11,5 @@ Third-party build/runtime requirements include GTK3, SDL2 and zlib, each under i
 ## Imported UI provenance
 
 The v0.3 frontend ports the supplied CipherSMS source (MIT, Copyright 2026 Jacob Hodgkins), itself using CipherNES Ubuntu desktop primitives (MIT). Both notices are retained in `third_party/ciphersms_ui/`. The imported code remains under its applicable MIT terms; this does not designate a license for the original CipherGameGear core. Game Genie/PAR formats follow the supplied CipherSMS implementation and its SMS Power! technical references.
+
+The v0.3.1 frontend additionally adapts `DesktopStyle.h` from the supplied CipherNES v1.3 source. The existing `third_party/ciphersms_ui/CipherNES-LICENSE` exactly matches the supplied MIT notice. Optional Cairo runtime text rendering uses the installed library.

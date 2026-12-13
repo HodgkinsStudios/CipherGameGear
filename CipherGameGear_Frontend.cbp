@@ -6,6 +6,8 @@
 <MakeCommands><Build command="make -f Makefile frontend"/><CompileFile command="make -f Makefile frontend"/><Clean command="make -f Makefile clean"/><DistClean command="make -f Makefile clean"/></MakeCommands>
 <Unit filename="Makefile"/><Unit filename="include/ciphergg/api.h"/>
 <Unit filename="src/frontend/DesktopUi.hpp"/>
+<Unit filename="src/frontend/ui/DesktopStyle.h"/>
+<Unit filename="src/frontend/ui/DesktopScreens.inc"/>
 <Unit filename="src/frontend/FramePacer.hpp"/>
 <Unit filename="src/frontend/HostFeatures.hpp"/>
 <Unit filename="src/frontend/LogoData.hpp"/>

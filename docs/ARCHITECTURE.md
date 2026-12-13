@@ -34,3 +34,7 @@ For accuracy constraints see [SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md](SYSTEM_COMP
 ## v0.3 host/core boundary
 
 The custom desktop draws panels, menus and overlays, owns controller bindings, window scaling, timing, queued stereo audio, filesystem policy, snapshots/rewind history, PNG/AVI recording, TAS movie files and cheat lists. GTK3 is loaded only by a short-lived chooser helper. The core supplies opaque versioned state blobs (including CPU, bus, VDP, PSG, serial I/O and battery RAM), validated ROM-patch/RAM-write hooks and PSG output masking. No GUI or capture policy enters the emulation core. Linked instances cannot be independently snapshotted. Existing ABI v1 functions and normal unpatched/unmasked emulation remain supported.
+
+## v0.3.1 desktop boundary
+
+`src/frontend/ui/DesktopStyle.h` owns the palette and bounded optional Cairo texture cache; `DesktopScreens.inc` owns Preferences and keyboard shortcuts. `main.cpp` routes existing host commands. `src/platform/storage.cpp` owns canonical CipherGG storage and non-destructive migration. Core and ABI unchanged.

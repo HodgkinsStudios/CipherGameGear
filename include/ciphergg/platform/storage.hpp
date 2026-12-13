@@ -5,6 +5,7 @@
 
 namespace ciphergg::platform {
 std::filesystem::path dataDirectory();
+core::Result migrateLegacyData();
 std::filesystem::path biosFile();
 std::filesystem::path bindingsFile();
 // Save is per ROM content, not filename. FNV-1a is a stable identifier, not security crypto.

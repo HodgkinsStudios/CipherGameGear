@@ -1,6 +1,7 @@
 // UI primitives derived from CipherNES Ubuntu (MIT, Copyright (c) 2026 Jacob Hodgkins).
 #pragma once
 #include "sdl2_minimal.h"
+#include "ui/DesktopStyle.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -68,6 +69,8 @@ struct SDLApi {
     void (*DestroyRenderer)(SDL_Renderer*);
     SDL_Texture* (*CreateTexture)(SDL_Renderer*, Uint32, int, int, int);
     void (*DestroyTexture)(SDL_Texture*);
+    int (*SetTextureBlendMode)(SDL_Texture*, int)=nullptr;
+    int (*RenderSetLogicalSize)(SDL_Renderer*, int, int)=nullptr;
     int (*UpdateTexture)(SDL_Texture*, const SDL_Rect*, const void*, int);
     int (*SetRenderDrawColor)(SDL_Renderer*, Uint8, Uint8, Uint8, Uint8);
     int (*SetRenderDrawBlendMode)(SDL_Renderer*, int);
@@ -178,7 +181,7 @@ struct SDLApi {
         LOAD_SDL(SetWindowMinimumSize); LOAD_SDL(SetWindowFullscreen);
         LOAD_SDL(GetWindowID); LOAD_SDL(GetWindowSize);
         LOAD_SDL(CreateRenderer); LOAD_SDL(DestroyRenderer); LOAD_SDL(CreateTexture);
-        LOAD_SDL(DestroyTexture); LOAD_SDL(UpdateTexture); LOAD_SDL(SetRenderDrawColor);
+        LOAD_SDL(DestroyTexture); LOAD_SDL(UpdateTexture); LOAD_SDL(SetTextureBlendMode); LOAD_SDL(RenderSetLogicalSize); LOAD_SDL(SetRenderDrawColor);
         LOAD_SDL(SetRenderDrawBlendMode); LOAD_SDL(RenderClear); LOAD_SDL(RenderCopy);
         LOAD_SDL(RenderFillRect); LOAD_SDL(RenderDrawRect); LOAD_SDL(RenderDrawLine);
         LOAD_SDL(RenderReadPixels);
@@ -479,7 +482,7 @@ const uint8_t* glyph(char c) {
     return blank;
 }
 
-int textWidth(const std::string& text, int scale = 2) { return static_cast<int>(text.size()) * 6 * scale; }
+int textWidth(const std::string& text, int scale = 2) { return textCache.width(text,scale); }
 
 bool pointInRect(int x, int y, const SDL_Rect& r) {
     return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
@@ -594,7 +597,10 @@ char scancodeCharacter(SDL_Scancode key, bool shift) {
 
 void drawText(SDLApi& sdl, SDL_Renderer* renderer, int x, int y, const std::string& text, int scale,
               Uint8 red, Uint8 green, Uint8 blue, Uint8 alpha = 255) {
-    sdl.SetRenderDrawColor(renderer, red, green, blue, alpha);
+    auto c=ink(red,green,blue);
+    if(textCache.draw(sdl,renderer,x,y,text,scale,c,alpha))return;
+    scale=scale<=2?1:2;
+    sdl.SetRenderDrawColor(renderer, c.r,c.g,c.b, alpha);
     int cursor = x;
     for (size_t i = 0; i < text.size(); ++i) {
         const uint8_t* rows = glyph(text[i]);
@@ -608,23 +614,21 @@ void drawText(SDLApi& sdl, SDL_Renderer* renderer, int x, int y, const std::stri
     }
 }
 
+inline void fill(SDLApi& sdl,SDL_Renderer* renderer,SDL_Rect rect,Color c){sdl.SetRenderDrawColor(renderer,c.r,c.g,c.b,255);sdl.RenderFillRect(renderer,&rect);}
+inline void outline(SDLApi& sdl,SDL_Renderer* renderer,SDL_Rect rect,Color c){sdl.SetRenderDrawColor(renderer,c.r,c.g,c.b,255);sdl.RenderDrawRect(renderer,&rect);}
+inline std::string fitText(std::string t,int scale,int width){if(textWidth(t,scale)<=width)return t;while(!t.empty()&&textWidth(t+"...",scale)>width){size_t pos=t.size()-1;while(pos>0&&(static_cast<unsigned char>(t[pos])&0xc0)==0x80)--pos;t.resize(pos);}return t+"...";}
 void drawPanel(SDLApi& sdl, SDL_Renderer* renderer, const SDL_Rect& rect, Uint8 r = 12, Uint8 g = 20, Uint8 b = 32) {
-    sdl.SetRenderDrawColor(renderer, r, g, b, 255); sdl.RenderFillRect(renderer, &rect);
-    sdl.SetRenderDrawColor(renderer, 78, 139, 196, 255); sdl.RenderDrawRect(renderer, &rect);
+    fill(sdl,renderer,rect,panelColor(r,g,b));outline(sdl,renderer,rect,theme().border);
 }
-
 void drawButton(SDLApi& sdl, SDL_Renderer* renderer, const SDL_Rect& rect, const std::string& label, bool hot = false) {
-    sdl.SetRenderDrawColor(renderer, hot ? 45 : 28, hot ? 102 : 58, hot ? 150 : 86, 255); sdl.RenderFillRect(renderer, &rect);
-    sdl.SetRenderDrawColor(renderer, hot ? 170 : 96, hot ? 220 : 158, 255, 255); sdl.RenderDrawRect(renderer, &rect);
-    int scale = rect.w >= textWidth(label, 2) + 16 ? 2 : 1;
-    drawText(sdl, renderer, rect.x + std::max(6, (rect.w - textWidth(label, scale)) / 2), rect.y + (rect.h - 7 * scale) / 2, label, scale, 238, 244, 250);
+    fill(sdl,renderer,rect,hot?theme().hover:theme().panel);outline(sdl,renderer,rect,hot?theme().accent:theme().border);
+    auto t=fitText(labelCase(label),2,rect.w-12);drawText(sdl,renderer,rect.x+std::max(6,(rect.w-textWidth(t,2))/2),rect.y+(rect.h-14)/2,t,2,238,244,250);
 }
-
 void drawTextBox(SDLApi& sdl, SDL_Renderer* renderer, const SDL_Rect& rect, const std::string& label, const std::string& value, bool active) {
-    drawText(sdl, renderer, rect.x, rect.y - 23, label, 2, 150, 195, 230);
-    sdl.SetRenderDrawColor(renderer, active ? 22 : 8, active ? 55 : 18, active ? 82 : 28, 255); sdl.RenderFillRect(renderer, &rect);
-    sdl.SetRenderDrawColor(renderer, active ? 255 : 86, active ? 210 : 144, active ? 90 : 190, 255); sdl.RenderDrawRect(renderer, &rect);
-    drawText(sdl, renderer, rect.x + 10, rect.y + 11, value + (active ? "_" : ""), 2, 235, 242, 248);
+    drawText(sdl,renderer,rect.x,rect.y-22,labelCase(label),2,150,195,230);
+    fill(sdl,renderer,rect,theme().field);outline(sdl,renderer,rect,active?theme().accent:theme().border);
+    auto text=value+(active?"_":"");while(!text.empty()&&textWidth(text,2)>rect.w-20)text.erase(0,1);
+    drawText(sdl,renderer,rect.x+10,rect.y+(rect.h-14)/2,text,2,235,242,248);
 }
 
 // Display the native desktop file/folder chooser. No embedded file browser.

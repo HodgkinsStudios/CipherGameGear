@@ -1,11 +1,16 @@
-# v0.3 local release checklist
+# v0.3.1 pre-release checklist
 
-- [x] Port CipherSMS desktop UI and adapt Game Gear controls, native dimensions, stereo output and mapper settings.
-- [x] Retain v0.2 SRAM/EEPROM and BIOS storage; migrate supported legacy input bindings.
-- [x] Build local core and frontend; execute existing core regressions and new v0.3 tests.
-- [x] Document frontend controls, API, local build configuration and validation limitations.
-- [x] Preserve imported MIT license notices and existing project license status.
-- [ ] Verify on target Ubuntu hardware with real audio/gamepads, including hotplug and fullscreen across display drivers.
-- [ ] Confirm physical gameplay and battery save behavior on representative cartridges; repeat full compatibility survey if claiming v0.3 compatibility totals.
-- [ ] Rights-holder selects source license for original core before any public distribution decision.
-- [ ] Explicit user authorization for remote push, CI and tag/release. No GitHub action performed in this update.
+- [x] Implement CipherNES-based desktop and persistent preferences.
+- [x] Migrate legacy data without overwriting destination files.
+- [x] Verify CP001 source and binary checksums; retain historical verification.
+- [x] Clean updated-tree native build, 40/40 regression executables passed.
+- [x] Full native ASan/UBSan suite, 40/40 passed with leak detection.
+- [x] Normal and sanitized Xvfb desktop smoke, native chooser selection/cancel, TAS playback, recording inspection, input and fullscreen passed.
+- [x] Actual v0.3 save-state migration and load; external BIOS validation 28/28.
+- [x] Confirm original core/API source and executable code section are identical.
+- [x] Update README, version, documentation, previews and handoff instructions.
+- [x] Prepare locally executable packaging script and manual pre-release CI workflow, build-only by default.
+- [ ] Physical target audio, controllers/hotplug, high-DPI display and extended gameplay acceptance; remaining exhaustive UI actions.
+- [ ] Repeat full compatibility sweep only if claiming new compatibility totals.
+- [ ] Rights-holder license/branding distribution decision.
+- [ ] Explicit authorization to push and publish; remote CI and release not yet executed.

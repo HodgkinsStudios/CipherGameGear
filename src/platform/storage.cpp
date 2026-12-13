@@ -6,16 +6,64 @@
 #include <cstdint>
 #include <iomanip>
 #include <sstream>
+#include <algorithm>
+#include <iostream>
+#include <unistd.h>
 
 namespace ciphergg::platform {
 namespace fs = std::filesystem;
 fs::path dataDirectory() {
     const char* xdg = std::getenv("XDG_DATA_HOME");
     if (xdg && *xdg && fs::path(xdg).is_absolute())
-        return fs::path(xdg) / "HodgkinsStudios" / "CipherGameGear";
+        return fs::path(xdg) / "HodgkinsStudios" / "CipherGG";
     const char* home = std::getenv("HOME");
-    if (home && *home) return fs::path(home) / ".local" / "share" / "HodgkinsStudios" / "CipherGameGear";
+    if (home && *home && fs::path(home).is_absolute()) return fs::path(home) / ".local" / "share" / "HodgkinsStudios" / "CipherGG";
     return {}; // caller checks; never accidentally save relative to working directory
+}
+// Copy only recognized runtime directories, without replacing existing files.
+core::Result migrateLegacyData() {
+    auto target=dataDirectory();
+    if(target.empty()) return core::Result::failure("No absolute user data directory.");
+    try {
+        fs::create_directories(target);
+        auto marker=target/"config"/"migration-v031.done";
+        if(fs::is_regular_file(marker)) return core::Result::success();
+        std::vector<fs::path> sources{target.parent_path()/"CipherGameGear"};
+        const char* home=std::getenv("HOME");
+        if(home && fs::path(home).is_absolute()) {
+            auto old=fs::path(home)/".local/share/HodgkinsStudios/CipherGameGear";
+            if(old!=sources.front()) sources.push_back(old);
+        }
+        for(const auto& source:sources) {
+            if(!fs::is_directory(source) || fs::is_symlink(source)) continue;
+            for(const char* name:{"bios","config","saves","SaveState","Screenshots","Videos","TAS","Cheats"}) {
+                auto from=source/name;
+                if(!fs::is_directory(from)||fs::is_symlink(from)) continue;
+                for(auto const& entry:fs::recursive_directory_iterator(from)) {
+                    if(entry.is_symlink()||!entry.is_regular_file()) continue;
+                    auto dest=target/entry.path().lexically_relative(source);
+                    auto relative=dest.lexically_relative(target); auto parent=target;
+                    for(const auto& part:relative.parent_path()) {parent/=part;if(fs::is_symlink(parent)) throw std::runtime_error("Symlink in migration destination: "+parent.string());}
+                    if(fs::exists(dest)||fs::is_symlink(dest)) {std::cerr<<"Migration kept existing: "<<dest<<'\n';continue;}
+                    fs::create_directories(dest.parent_path());
+                    auto tmp=dest;tmp += ".migration-"+std::to_string(getpid());
+                    if(!fs::copy_file(entry.path(),tmp,fs::copy_options::none)) throw std::runtime_error("Migration copy failed");
+                    try {
+                        std::ifstream a(entry.path(),std::ios::binary),b(tmp,std::ios::binary);
+                        if(!a||!b||!std::equal(std::istreambuf_iterator<char>(a),{},std::istreambuf_iterator<char>(b),{})) throw std::runtime_error("Migration verification failed");
+                        // A hard link publishes atomically without overwriting a concurrent writer.
+                        std::error_code ec;fs::create_hard_link(tmp,dest,ec);
+                        if(ec&&!fs::exists(dest)) throw std::runtime_error(ec.message());
+                        fs::remove(tmp);
+                    } catch(...) {std::error_code ec;fs::remove(tmp,ec);throw;}
+                }
+            }
+        }
+        fs::create_directories(marker.parent_path());
+        std::ofstream done(marker);done<<"Legacy data copied without overwrites\n";done.close();
+        if(!done) return core::Result::failure("Cannot record migration completion.");
+        return core::Result::success();
+    } catch(const std::exception& e) {std::cerr<<e.what()<<"\n";return core::Result::failure("Data migration failed; original files retained.");}
 }
 fs::path biosFile() { auto dir=dataDirectory(); return dir.empty() ? fs::path{} : dir / "bios" / "gamegear_bios.bin"; }
 fs::path bindingsFile() { auto dir=dataDirectory(); return dir.empty() ? fs::path{} : dir / "config" / "input.cfg"; }

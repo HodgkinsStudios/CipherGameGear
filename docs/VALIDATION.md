@@ -1,3 +1,9 @@
+# v0.3.1 validation
+
+See [CP002 v0.3.1 verification](VALIDATION_v0.3.1.md) for this update. The following records are historical.
+
+---
+
 # v0.3 frontend verification
 
 **Validation date:** 2 December 2026  

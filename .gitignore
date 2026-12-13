@@ -42,3 +42,7 @@ test_outputs/
 captures/
 checkpoints/
 verification/
+
+# Private handoff metadata and release output
+checkpoint/
+dist/

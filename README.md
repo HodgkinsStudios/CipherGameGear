@@ -6,7 +6,7 @@
 <p align="center"><strong>A C++17 Sega Game Gear emulator for Linux</strong><br>
 By <strong>HodgkinsStudios</strong> · Standalone emulation core · Native desktop frontend</p>
 <p align="center">
-  <img alt="Release" src="https://img.shields.io/badge/release-v0.3-blue">
+  <img alt="Release" src="https://img.shields.io/badge/release-v0.3.1-blue">
   <img alt="Language" src="https://img.shields.io/badge/language-C%2B%2B17-00599C">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Ubuntu%20Linux-6f42c1">
   <img alt="Core ABI" src="https://img.shields.io/badge/core%20ABI-v1-157a5c">
@@ -14,9 +14,9 @@ By <strong>HodgkinsStudios</strong> · Standalone emulation core · Native deskt
 
 ---
 
-CipherGameGear is an **experimental, accuracy-focused Sega Game Gear emulator** with a standalone shared-library core (`libCipherGameGearCore.so`) and a custom SDL2 desktop application based on CipherSMS. It targets Ubuntu Linux and exposes a C-compatible **ABI v1** for alternate frontends and headless testing.
+CipherGameGear is an **experimental, accuracy-focused Sega Game Gear emulator** with a standalone shared-library core (`libCipherGameGearCore.so`) and a custom SDL2 desktop application based on CipherNES v1.3. It targets Ubuntu Linux and exposes a C-compatible **ABI v1** for alternate frontends and headless testing.
 
-> **v0.3 — Frontend Update:** Replaces the wxWidgets interface with the CipherSMS-style custom SDL2 frontend, adapted to Game Gear. Adds five save-state slots, rewind, capture, TAS input movies, cheats, channel controls, fullscreen and persistent remapping. The core ABI remains v1; new hooks are additive. Hardware compatibility results below are the prior v0.2 survey, not a new v0.3 full-library survey. See [v0.3 release notes](docs/RELEASE_NOTES_v0.3.md) and [validation](docs/VALIDATION.md).
+> **v0.3.1 — Desktop and storage update:** CipherNES-style desktop, six menus, preferences, System/Light/Dark appearance, and non-destructive migration to `~/.local/share/HodgkinsStudios/CipherGG/`. Existing Game Gear functionality and core ABI v1 are preserved. Compatibility results below remain the historical v0.2 survey. See [release notes](docs/RELEASE_NOTES_v0.3.1.md).
 
 ## Highlights
 
@@ -28,17 +28,17 @@ CipherGameGear is an **experimental, accuracy-focused Sega Game Gear emulator** 
 | Audio | SN76489-family PSG, timed sample integration and Game Gear stereo | Analog waveform fidelity is not hardware-certified |
 | Cartridges | Sega, Codemasters, Korean, Korean dual-16K and 93C46 EEPROM, automatic known-board identification | Unknown boards use Sega; manual overrides available |
 | Loading | Raw `.gg`, `.bin`, `.rom`, `.sms` and supported `.zip`; optional external BIOS | ZIP64, encryption and unsupported compression excluded |
-| Persistence | SRAM, 93C46 EEPROM, remapping and five save-state slots | Existing battery-save paths preserved; physical acceptance pending |
+| Persistence | SRAM, 93C46 EEPROM, remapping and five save-state slots | Legacy battery-save names/formats preserved and paths migrated; physical acceptance pending |
 | Input | Single built-in controller, keyboard remapping and SDL2 gamepad auto-detection | Real-device hotplug testing pending |
 | Link cable | Two-instance Gear-to-Gear core API | Experimental; no multiplayer GUI |
 
 ## Build on Ubuntu
 
-**Requirements:** C++17 compiler, Make and zlib development headers. SDL2 and GTK3 are runtime-loaded for the desktop app; no wxWidgets, SDL2 development headers or GTK3 development headers are required.
+**Requirements:** C++17 compiler, Make and zlib development headers. SDL2, GTK3 and optional Cairo are runtime-loaded for the desktop app; no wxWidgets, SDL2 development headers or GTK3 development headers are required.
 
 ```bash
 sudo apt update
-sudo apt install build-essential zlib1g-dev libsdl2-2.0-0 libgtk-3-0
+sudo apt install build-essential zlib1g-dev libsdl2-2.0-0 libgtk-3-0 libcairo2
 # Ubuntu 24.04: use libgtk-3-0t64 if required.
 ```
 
@@ -65,23 +65,21 @@ Outputs are created under `build/`. Set `JOBS=2` before either build script to c
 
 ## Running and controls
 
-Launch `./build/CipherGameGear` or pass a ROM path on the command line. The desktop matches CipherSMS's dark pixel-font menu style, with the existing CipherGameGear branding.
+Launch `./build/CipherGameGear` or pass a ROM path on the command line. The desktop follows CipherNES's modern light/dark desktop style, with the existing CipherGameGear branding.
 
 | Menu | Features |
 |---|---|
-| File | Load ROM/ZIP, reset, import optional 1 KiB Game Gear BIOS, quit |
-| Input | Built-in controller configuration, keyboard and gamepad remapping |
-| Configure | Hardware region/mapper, windowed and two fullscreen modes, 100/50/25% speed |
-| System | Pause, save/load state, select one of five slots |
-| Record | PNG screenshot, stereo AVI capture, recording timer/toast, custom/default video folder |
-| Audio | Mute and four individual PSG channel toggles |
-| TAS | Record input movie, replay movie, stop, optional reset before recording |
-| Cheats | Game Genie and Pro Action Replay manager, Game Genie encoder/decoder, enable/disable |
-| Help | About, project icon and version |
+| File | Open ROM/ZIP, BIOS import, quit |
+| Emulation | Pause, reset, save/load, five slots, speed |
+| View | Windowed, fullscreen, stretched, status bar, PNG screenshot |
+| Settings | Preferences, remapping, controller selection, mute, PSG, hardware |
+| Tools | AVI capture, TAS, cheats, Game Genie encoder/decoder |
+| Help | Keyboard shortcuts, About |
 
 | Default keyboard | Action |
 |---|---|
 | Arrow keys, Z, X, Enter | D-pad, Button 1, Button 2, Start |
+| Ctrl+F1 / arrows / Enter | Navigate menus |
 | Ctrl+O / Ctrl+R | Load ROM / reset |
 | Esc / F11 | Cycle windowed, fullscreen, stretched / toggle fullscreen |
 | F5 / F8 / F6 | Save / load / next state slot |
@@ -91,6 +89,13 @@ Launch `./build/CipherGameGear` or pass a ROM path on the command line. The desk
 Input configuration and menus suspend emulation. Gamepad detection and raw joystick remapping support buttons, axes and hats. The built-in handheld controls replace SMS's external controller ports and peripherals. Fullscreen preserves the LCD aspect ratio unless stretched mode is explicitly selected. See [frontend guide](docs/FRONTEND.md) for detailed behavior and persistence.
 
 **ROMs and BIOS images are not included.** Use only files you have the right to use. ZIP loading supports stored/Deflate entries, checks CRC and enforces an 8 MiB decompressed ROM limit.
+
+## Desktop previews
+
+| Light desktop | Dark desktop |
+|---|---|
+| ![Light desktop](assets/screenshots/desktop-game.png) | ![Dark desktop](assets/screenshots/desktop-dark.png) |
+| ![Controller configuration](assets/screenshots/desktop-controller.png) | ![Preferences](assets/screenshots/desktop-dark-preferences.png) |
 
 ## Compatibility
 
@@ -104,11 +109,28 @@ In the v0.2 compatibility survey, all 540 distinct ROM images were tested in bot
 
 See [the per-ROM compatibility table](docs/COMPATIBILITY.md) for the tested ROM identities, both BIOS modes, status definitions and known prototype/demo exceptions. A title, menu or equivalent gameplay screen is a boot milestone, not a completed-game test. A nonblack frame alone is never a pass.
 
+## v0.3.1 verification
+
+| Verification | Result |
+|---|---:|
+| Clean native regression suite | **40/40 passed** |
+| Full native ASan/UBSan regression suite | **40/40 passed** |
+| Optional external BIOS validation | **28/28 passed** |
+| Virtual-display desktop smoke (normal and sanitized) | Passed |
+| Real v0.3 state migration and load | Passed |
+| Original core/API source and ELF `.text` | Identical |
+
+These are native test-executable counts, not individual hardware assertions or commercial game results. Native sanitizer runs used leak detection; GUI sanitizer smoke disabled leak detection for desktop libraries. No new full ROM survey or physical-hardware verification is claimed. See [v0.3.1 validation](docs/VALIDATION_v0.3.1.md) for scope and reproducible commands.
+
+## Pre-release packaging
+
+Run `./build.sh` and `scripts/package_prerelease.sh` to create the Linux x86-64 archive and SHA-256 in `dist/`. See `RUN.txt` inside the binary archive. The manual GitHub Actions pre-release workflow defaults to build-only; an explicitly authorized run with publishing enabled creates a pre-release after build and desktop smoke succeed. It has not yet been executed on GitHub.
+
 ## Known limitations
 
 - The Z80 bus and VDP are not fully pin-, cycle- or fetch-slot accurate; several VDP interrupt and sprite diagnostics remain unresolved.
 - Physical LCD scaling and PSG output fidelity have not been measured against hardware. Legacy video modes and invalid 240-line behavior remain incomplete.
-- Virtual-display GUI checks passed; physical audio, gamepad hotplug and real-device gameplay acceptance remain pending.
+- v0.3.1 normal and sanitized virtual-display GUI smoke passed; physical audio, gamepad hotplug, high-DPI and real-device gameplay acceptance remain pending.
 - Gear-to-Gear serial timing is experimental, and no end-user link-session UI exists.
 - Windows/macOS builds, full game completion and 100% hardware accuracy are not claimed.
 
@@ -136,13 +158,13 @@ docs/                 Build, API, compatibility, accuracy and release docs
 | Embedding and public ABI v1 | [Core API](docs/CORE_API.md) |
 | Per-ROM boot results and hashes | [Compatibility](docs/COMPATIBILITY.md) |
 | Cartridge hardware | [Board database](docs/CARTRIDGE_DATABASE.md) |
-| Test procedure and actual results | [Testing](docs/TESTING.md) · [Validation](docs/VALIDATION.md) |
+| Test procedure and actual results | [Testing](docs/TESTING.md) · [Validation](docs/VALIDATION.md) · [v0.3.1 verification](docs/VALIDATION_v0.3.1.md) |
 | Hardware accuracy and limitations | [Accuracy audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) · [References](docs/HARDWARE_REFERENCES.md) |
-| Release changes and remaining gates | [v0.3 release notes](docs/RELEASE_NOTES_v0.3.md) · [v0.2 history](docs/RELEASE_NOTES_v0.2.md) · [Changelog](docs/CHANGELOG.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) |
+| Release changes and remaining gates | [v0.3.1 release notes](docs/RELEASE_NOTES_v0.3.1.md) · [v0.3 history](docs/RELEASE_NOTES_v0.3.md) · [v0.2 history](docs/RELEASE_NOTES_v0.2.md) · [Changelog](docs/CHANGELOG.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) |
 | Contributions | [Contributing](CONTRIBUTING.md) |
 
 ## Project status and rights
 
-CipherGameGear is developed by **HodgkinsStudios**. v0.3 is an experimental local frontend release candidate. No redistribution license has been selected for the original CipherGameGear core; imported MIT frontend code retains its license notices. See [licensing and asset notes](docs/LICENSING.md).
+CipherGameGear is developed by **HodgkinsStudios**. v0.3.1 is an experimental, locally verified pre-release candidate. No redistribution license has been selected for the original CipherGameGear core; imported MIT frontend code retains its license notices. See [licensing and asset notes](docs/LICENSING.md).
 
 CipherGameGear is an independent emulator project and is **not affiliated with, endorsed by, or sponsored by Sega**. Sega and Game Gear names and logos belong to their respective owners. Project branding is an unofficial fan-project illustration.

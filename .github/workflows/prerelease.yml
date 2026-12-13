@@ -1,0 +1,61 @@
+name: Package v0.3.1 pre-release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the tested package as a GitHub pre-release (requires explicit authorization)'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    # One authorized version bump; subsequent releases remain manual.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Release v0.3.1: desktop UI and storage upgrade' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential zlib1g-dev libsdl2-2.0-0 libgtk-3-0t64 libcairo2 xvfb xauth python3-xlib ffmpeg zip unzip
+      - name: Build and test
+        run: JOBS=2 ./build.sh
+      - name: Desktop smoke
+        run: xvfb-run -a -s '-screen 0 1400x1000x24' /usr/bin/python3 scripts/frontend_smoke.py
+      - name: Build package
+        run: |
+          test "$(cat VERSION)" = 0.3.1
+          scripts/package_prerelease.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CipherGameGear-v0.3.1-Linux-x86_64
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish) }}
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CipherGameGear-v0.3.1-Linux-x86_64
+          path: dist
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(cat VERSION)" = 0.3.1
+          (cd dist && sha256sum -c *.sha256)
+          gh release create v0.3.1 dist/* --target "$GITHUB_SHA" --title 'CipherGameGear v0.3.1 Pre-release' --prerelease --notes-file docs/RELEASE_NOTES_v0.3.1.md
