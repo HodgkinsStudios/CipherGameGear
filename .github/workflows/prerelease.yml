@@ -3,7 +3,7 @@ name: Package v0.3.1 pre-release
 on:
   push:
     branches: [main]
-    paths: [VERSION]
+    paths: [VERSION, '.github/workflows/prerelease.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -18,7 +18,8 @@ permissions:
 jobs:
   build-and-test:
     # One authorized version bump; subsequent releases remain manual.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Release v0.3.1: desktop UI and storage upgrade' }}
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Release v0.3.1 - fix pre-release workflow trigger' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
