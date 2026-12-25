@@ -1,4 +1,6 @@
-# Architecture
+# CipherGameGear — Core architecture
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 ```text
 Custom SDL2 UI / input + audio              Headless/test clients
