@@ -29,7 +29,7 @@ CipherGameGear is a Sega Game Gear emulator for Linux written in C++17 with an S
 
 **Source version:** v0.3.1.
 
-**Platform support:** Linux (x86-64).
+**Platform support:** Linux (available), Windows and macOS (coming soon).
 
 ## Release highlights — v0.3.1
 
@@ -155,7 +155,7 @@ See the [user guide](docs/FRONTEND.md) for configuration, save file locations, h
 - Physical LCD scaling, analog PSG fidelity, real-device audio, controller hotplug and high-DPI behavior have not been fully verified. Virtual-display smoke testing used dummy audio.
 - Unknown cartridge boards default to Sega mapping unless manually overridden.
 - Gear-to-Gear serial timing is experimental; there is no end-user link-session interface.
-- Commercial compatibility is startup-based, not full-game playability. Windows and macOS support and 100% hardware accuracy are not claimed.
+- Commercial compatibility is startup-based, not full-game playability. Windows and macOS ports are not yet available; 100% hardware accuracy is not claimed.
 - Commercial game ROMs and BIOS images are not included.
 
 ## Documentation
