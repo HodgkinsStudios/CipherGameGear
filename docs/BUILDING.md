@@ -1,4 +1,6 @@
-# Build & Development (Ubuntu Linux)
+# CipherGameGear — Build and installation
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 ## Dependencies
 
@@ -6,19 +8,19 @@ Install the standard C/C++17 toolchain, zlib development headers, SDL2 and GTK3 
 
 ```bash
 sudo apt update
-sudo apt install build-essential zlib1g-dev libsdl2-2.0-0 libgtk-3-0 libcairo2
+sudo apt install build-essential zlib1g-dev libsdl2-2.0-0 libgtk-3-0t64 libcairo2
 # Optional graphical IDE:
 sudo apt install codeblocks
 ```
 
-## Two intentionally separate build scripts
+## Build targets
 
 | Command | Builds | Runs regression tests? |
 |---|---|---|
 | `./build.sh` | Emulator core + frontend **and** all native core/ABI regression test executables | **Yes** (entire `make check-core` suite) |
 | `./build_emulator.sh` | Only `libCipherGameGearCore.so` and `CipherGameGear` desktop executable | **No** |
 
-Both scripts use `make` and compile the new CipherNES-style SDL2 frontend. `build.sh` tests the core first, then builds the desktop app. SDL2, optional Cairo and GTK3 are runtime-loaded, so GUI development headers are not required to compile. GTK3 is needed for native file/folder dialogs; SDL2 is required at launch. Ubuntu 24.04 may use the package name `libgtk-3-0t64`. Build outputs are generated inside `build/` (not distributed in the clean-source ZIP). Run:
+Both scripts use `make` and compile the SDL2 frontend. `build.sh` tests the core first, then builds the desktop app. SDL2, optional Cairo and GTK3 are runtime-loaded, so GUI development headers are not required to compile. GTK3 is needed for native file/folder dialogs; SDL2 is required at launch. Older Ubuntu releases may use `libgtk-3-0` instead of `libgtk-3-0t64`. Build outputs are generated inside `build/` (not distributed in the clean-source ZIP). Run:
 
 ```bash
 ./build_emulator.sh
