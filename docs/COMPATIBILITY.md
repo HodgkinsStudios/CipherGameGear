@@ -1,7 +1,11 @@
-# CipherGameGear v0.2 — ROM compatibility
+# CipherGameGear — Game compatibility
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 **Validation date:** December 2, 2026  
 **Scope:** 540 exact cartridge images, each tested with and without the supplied Majesco Game Gear BIOS. Revisions, prototypes, demos and unlicensed images are included individually. This is a title/menu/equivalent boot assessment, not full-gameplay certification.
+
+The collection is not exhaustive. The combined denominator counts ROM/BIOS configurations, not unique games. These results apply to v0.2; the full collection has not been retested for v0.3.1.
 
 ## Summary
 
