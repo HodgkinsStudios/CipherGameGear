@@ -1,6 +1,8 @@
-# System completeness and accuracy — historical v0.2
+# CipherGameGear — Hardware completeness and accuracy — historical v0.2
 
-This is a subsystem assessment, not a numerical hardware-accuracy rating. The source and ABI retain the verified development core. Hardware references are listed separately; no physical-console timing certification is claimed.
+[Documentation index](README.md) · [Project README](../README.md)
+
+This historical v0.2 subsystem assessment is not a numerical hardware accuracy rating. For the later desktop and regression evidence, see [v0.3.1 release verification](VALIDATION_v0.3.1.md). The source and ABI retain the verified development core. Hardware references are listed separately; no physical-console timing certification is claimed.
 
 | Subsystem | Implemented | Remaining work |
 |---|---|---|
