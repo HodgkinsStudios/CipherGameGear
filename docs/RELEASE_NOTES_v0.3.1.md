@@ -1,10 +1,12 @@
-# CipherGameGear v0.3.1 — Desktop and storage update
+# CipherGameGear — v0.3.1 release notes
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 Experimental Linux x86-64 pre-release candidate by HodgkinsStudios. This release focuses on the host interface and storage; it does not change the Z80, VDP, PSG, cartridge emulation, public ABI v1 or save/movie formats.
 
 ## Changes
 
-- CipherNES v1.3-inspired six-menu desktop with optional Cairo sans-serif text (bitmap fallback).
+- Updated six-menu SDL2 desktop with optional Cairo sans-serif text (bitmap fallback).
 - System, Light and Dark appearance, persistent preferences, keyboard menu navigation, optional status bar, redesigned controller, hardware, cheats, Game Genie and About screens.
 - Existing save/load, rewind, speed, screenshots, stereo AVI capture, TAS record/playback, cheats, BIOS and single Game Gear controller functionality retained.
 - Default storage is now `~/.local/share/HodgkinsStudios/CipherGG/`. On first launch, recognized legacy data is copied from `CipherGameGear`, without deleting originals or replacing existing destination files. Absolute `XDG_DATA_HOME` and explicitly chosen video/diagnostic paths are retained.
