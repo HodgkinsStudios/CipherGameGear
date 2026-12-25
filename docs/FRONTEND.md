@@ -1,6 +1,8 @@
-# CipherGameGear v0.3.1 desktop frontend
+# CipherGameGear — User guide
 
-The desktop uses the CipherNES v1.3 palette and optional dynamically loaded Cairo sans-serif text renderer, with bitmap fallback. System, Light and Dark appearance, six menus, a toggleable status strip, idle Open ROM button, seven Preferences categories, and keyboard menu navigation are available. The existing core's SMS-format cartridge compatibility and Gear-to-Gear link API remain intact; no link-session GUI is added.
+[Documentation index](README.md) · [Project README](../README.md)
+
+The v0.3.1 SDL2 desktop supports optional Cairo text rendering with a bitmap fallback. System, Light and Dark appearance, six menus, a toggleable status strip, idle Open ROM button, seven Preferences categories, and keyboard menu navigation are available. The existing core's SMS-format cartridge compatibility and Gear-to-Gear link API remain intact; no link-session GUI is added.
 
 ## Media and hardware
 
