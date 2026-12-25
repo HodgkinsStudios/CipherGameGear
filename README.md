@@ -43,8 +43,6 @@ The standalone shared library (`libCipherGameGearCore.so`) exposes a C-compatibl
 
 Six compact menus, keyboard and gamepad configuration, aspect-preserving fullscreen, five save-state slots, rewind, screenshots, stereo AVI capture, TAS movies and integrated cheat tools.
 
-<p align="center"><img src="assets/screenshots/desktop-game.png" width="700" alt="CipherGameGear desktop interface" /></p>
-
 [Controller configuration](assets/screenshots/desktop-controller.png) · [Preferences](assets/screenshots/desktop-preferences.png) · [Dark appearance](assets/screenshots/desktop-dark.png)
 
 ## Compatibility
