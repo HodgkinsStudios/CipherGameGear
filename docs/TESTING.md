@@ -1,4 +1,8 @@
-# Validation procedure
+# CipherGameGear — Testing and reproduction
+
+[Documentation index](README.md) · [Project README](../README.md)
+
+## Native regression suite
 
 No proprietary ROM or BIOS is required for the default core regression suite:
 
@@ -14,7 +18,7 @@ The active `tests/` sources exercise CPU, hardware, VDP, PSG, mapper, EEPROM, ZI
 
 The [compatibility table](COMPATIBILITY.md) documents the release boot review and test protocol. Temporary ROM survey scripts, raw captures and historical sweep logs are not part of the release tree. A successful `run_frame` or nonblack capture alone does not establish a title-screen pass.
 
-For desktop acceptance, install the dependencies in [BUILDING.md](BUILDING.md), build with `./build_emulator.sh` and check raw/ZIP loading, optional BIOS boot, audio, display timing, input remapping, gamepad connect/disconnect, SRAM/EEPROM persistence and clean shutdown. The link interface requires a suitable core client. See [validation](VALIDATION.md) for actual release test results.
+For desktop acceptance, install the dependencies in [BUILDING.md](BUILDING.md), build with `./build_emulator.sh` and check raw/ZIP loading, optional BIOS boot, audio, display timing, input remapping, gamepad connect/disconnect, SRAM/EEPROM persistence and clean shutdown. The link interface requires a suitable core client. See [v0.3.1 release verification](VALIDATION_v0.3.1.md) and [historical validation](VALIDATION.md) for recorded results.
 
 ## v0.3.1 frontend smoke
 
