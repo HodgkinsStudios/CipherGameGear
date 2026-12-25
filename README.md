@@ -2,7 +2,7 @@
   <img src="assets/branding/CipherGameGear_Logo.png" width="320" alt="CipherGameGear logo" />
 </p>
 <h1 align="center">CipherGameGear</h1>
-<p align="center"><strong>Sega Game Gear emulation for Linux</strong><br />Independent C++17 core · SDL2 desktop frontend · Reproducible hardware testing</p>
+<p align="center"><strong>Sega Game Gear emulation for Linux</strong><br />C++17 / SDL2</p>
 <p align="center">
   <a href="https://github.com/HodgkinsStudios/CipherGameGear/releases/tag/v0.3.1"><img alt="Source version v0.3.1" src="https://img.shields.io/badge/version-v0.3.1-2563eb?style=flat-square" /></a>
   <img alt="Linux x86-64" src="https://img.shields.io/badge/platform-Linux%20x86--64-475569?style=flat-square" />
@@ -14,36 +14,36 @@
   <a href="https://github.com/HodgkinsStudios/CipherGameGear/releases/tag/v0.3.1"><strong>Download</strong></a> ·
   <a href="docs/FRONTEND.md">User guide</a> ·
   <a href="docs/BUILDING.md">Build from source</a> ·
-  <a href="#documentation">Documentation</a> ·
+  <a href="docs/README.md">Documentation</a> ·
   <a href="docs/CHANGELOG.md">Release notes</a> ·
   <a href="#compatibility">Compatibility</a>
 </p>
 
 ## Overview
 
-CipherGameGear is an independent, experimental Sega Game Gear emulator for Linux, developed by **HodgkinsStudios**. It combines a C++17 hardware core with an SDL2 desktop interface and emphasizes accurate hardware behavior, reproducible testing and cartridge compatibility.
+CipherGameGear is a Sega Game Gear emulator for Linux written in C++17 with an SDL2 frontend. Its standalone emulation library exposes a C-compatible ABI v1 for alternate frontends and headless testing.
 
-The standalone shared library (`libCipherGameGearCore.so`) exposes a C-compatible ABI v1 for alternate frontends and headless testing.
-
-| Native regressions (v0.3.1) | Startup compatibility (v0.2) | External BIOS checks (v0.3.1) |
+| Native regressions (v0.3.1) | Historical startup compatibility (v0.2) | External BIOS checks (v0.3.1) |
 | :---: | :---: | :---: |
-| **40 / 40** | **99.26%** (1,072 / 1,080) | **28 / 28** |
+| **40 / 40** | **1,072 / 1,080 (99.26%)** | **28 / 28** |
 
-## What's new in 0.3.1
+**Source version:** v0.3.1.
 
-- CipherNES-inspired desktop interface with six compact menus, unified preferences and System, Light and Dark appearance.
-- Redesigned controller configuration, hardware settings, cheats, Game Genie and About panels.
-- Consolidated user data under `~/.local/share/HodgkinsStudios/CipherGG/`, with non-destructive migration of recognized legacy data.
-- Preserved Game Gear emulation, public core ABI v1, save-state and TAS movie formats.
-- Expanded build and sanitizer verification, with Linux x86-64 pre-release packaging.
+**Platform support:** Linux (x86-64).
 
-[Release notes](docs/RELEASE_NOTES_v0.3.1.md) · [Verification results](docs/VALIDATION_v0.3.1.md)
+## Release highlights — v0.3.1
+
+- Updated desktop interface with unified preferences and System, Light and Dark themes.
+- Improved controller configuration, hardware settings and cheat management.
+- Centralized user data storage with non-destructive migration.
+- Expanded native regression and sanitizer verification.
+- Preserved the emulation core, public ABI and save-state and TAS formats.
+
+[Release notes](docs/RELEASE_NOTES_v0.3.1.md) · [Release verification](docs/VALIDATION_v0.3.1.md)
 
 ## Desktop experience
 
-Six compact menus, keyboard and gamepad configuration, aspect-preserving fullscreen, five save-state slots, rewind, screenshots, stereo AVI capture, TAS movies and integrated cheat tools.
-
-[Controller configuration](assets/screenshots/desktop-controller.png) · [Preferences](assets/screenshots/desktop-preferences.png) · [Dark appearance](assets/screenshots/desktop-dark.png)
+The SDL2 frontend supports configurable keyboard and gamepad input, fullscreen modes, five save-state slots, rewind, screenshots, stereo AVI recording, TAS movies and cheat tools. See the [user guide](docs/FRONTEND.md) for configuration and controls.
 
 ## Compatibility
 
@@ -66,11 +66,11 @@ Six compact menus, keyboard and gamepad configuration, aspect-preserving fullscr
 | Execution issue | 0 | 0 | 0 |
 | **Total** | **540** | **540** | **1,080** |
 
-The v0.2 survey covered 540 distinct cartridge images, including revisions, prototypes, demos and unlicensed images, in two BIOS configurations. All 1,080 initial 900-frame runs completed without reported execution errors or unsupported opcodes. Positive results were visually confirmed or matched previously reviewed positive frame hashes exactly.
+Compatibility testing covers 540 distinct cartridge images, including revisions, prototypes, demos and unlicensed images, in two BIOS configurations. The combined denominator counts ROM/BIOS combinations rather than unique games. The collection is not exhaustive; additional releases, revisions, translations and homebrew may remain untested. All 1,080 initial 900-frame runs completed without reported execution errors or unsupported opcodes. Positive results were visually confirmed or matched previously reviewed positive frame hashes exactly.
 
 A PASS indicates a recognizable title, menu or equivalent gameplay milestone, not complete gameplay. The eight unsuccessful configurations involve six prototype/demo images; three are expected rejections by the tested BIOS. All remain in the denominator. Unresolved prototypes are not automatically classified as defective dumps.
 
-These are historical v0.2 compatibility results; the entire collection has not been retested for v0.3.1.
+These startup results are historical and apply to v0.2. They have not been re-established for the entire collection on v0.3.1.
 
 [Complete compatibility register](docs/COMPATIBILITY.md) · [ROM identities and results (CSV)](docs/COMPATIBILITY.csv)
 
@@ -87,9 +87,11 @@ These are historical v0.2 compatibility results; the entire collection has not b
 
 Native and sanitizer counts represent test executables, not individual hardware assertions. The external BIOS tests are synthetic signature checks. Native sanitizer runs used leak detection; GUI sanitizer smoke disabled leak detection for desktop libraries.
 
-The Z80, VDP, PSG, cartridge hardware and serial link are implemented to varying degrees of fidelity. Exact electrical timing, several VDP diagnostics, physical LCD behavior and analog audio fidelity remain outstanding. These results do not establish a universal hardware accuracy percentage.
+The Z80, VDP, PSG, cartridge hardware and serial link have documented implementation and verification limitations. Exact electrical timing, several VDP diagnostics, physical LCD behavior and analog audio fidelity remain outstanding. These results do not establish a universal hardware accuracy percentage.
 
-[Accuracy and system audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) · [Testing and reproduction](docs/TESTING.md) · [v0.3.1 verification](docs/VALIDATION_v0.3.1.md)
+The [accuracy and system audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) documents subsystem coverage and the recorded external VDPTEST observations. The [testing guide](docs/TESTING.md) describes the native regression suite, optional BIOS checks and reproduction procedures. A comprehensive scored external diagnostic ROM register has not been established.
+
+[Release verification](docs/VALIDATION_v0.3.1.md) · [Hardware references](docs/HARDWARE_REFERENCES.md)
 
 ## Getting started
 
@@ -144,9 +146,7 @@ ZIP loading supports stored and Deflate entries, CRC checking and an 8 MiB decom
 | Keyboard menu navigation | Ctrl+F1, arrows, Enter |
 | Configure keyboard or controller | Settings → Controller configuration |
 
-Default runtime data is stored under `~/.local/share/HodgkinsStudios/CipherGG/`, including battery saves, states, BIOS, configuration, screenshots, videos, TAS movies and cheats. Recognized legacy files are copied without overwriting existing destination files or deleting originals. Absolute `XDG_DATA_HOME` and explicitly selected recording/diagnostic destinations remain supported.
-
-See the [user guide](docs/FRONTEND.md) for menu functions, hardware settings, controller selection and persistence.
+See the [user guide](docs/FRONTEND.md) for configuration, save file locations, hardware settings and controller selection.
 
 ## Known limitations
 
@@ -169,6 +169,8 @@ See the [user guide](docs/FRONTEND.md) for menu functions, hardware settings, co
 | [v0.3.1 release notes](docs/RELEASE_NOTES_v0.3.1.md) | [Hardware references](docs/HARDWARE_REFERENCES.md) |
 | [Release checklist](docs/RELEASE_CHECKLIST.md) | [Testing](docs/TESTING.md) · [Validation](docs/VALIDATION.md) · [v0.3.1 verification](docs/VALIDATION_v0.3.1.md) |
 | [Licensing and assets](docs/LICENSING.md) | [Contribution guidelines](CONTRIBUTING.md) |
+
+See the [documentation index](docs/README.md) for additional technical references.
 
 ## Reporting issues
 
